@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { estadoDeUmaTela } from "@/lib/letteringState";
 import type { Layer } from "@/lib/lettering";
 import {
   desfazer,
@@ -11,6 +12,9 @@ import {
   refazer,
   type EditorState,
 } from "@/lib/letteringState";
+
+const es = (s: { layers: Layer[]; selectedId: string | null }): EditorState =>
+  estadoDeUmaTela(s.layers, s.selectedId);
 
 function camada(id: string, over: Partial<Layer> = {}): Layer {
   return {
@@ -41,7 +45,7 @@ function camada(id: string, over: Partial<Layer> = {}): Layer {
   };
 }
 
-const inicial: EditorState = { layers: [camada("a")], selectedId: "a" };
+const inicial: EditorState = es({ layers: [camada("a")], selectedId: "a" });
 
 describe("reduce", () => {
   it("adiciona já escolhendo a camada nova", () => {
@@ -194,10 +198,10 @@ describe("duplicar", () => {
   });
 
   it("copia o estilo inteiro e desloca a posição", () => {
-    const base: EditorState = {
+    const base: EditorState = es({
       layers: [camada("a", { color: "#ff0000", rotation: 30, x: 100, y: 200 })],
       selectedId: "a",
-    };
+    });
     const s = reduce(base, {
       type: "duplicar",
       id: "a",
@@ -227,7 +231,7 @@ describe("toques que não mudam nada", () => {
   });
 
   it("desmarcar quando já não havia escolha devolve o mesmo estado", () => {
-    const vazio: EditorState = { layers: [camada("a")], selectedId: null };
+    const vazio: EditorState = es({ layers: [camada("a")], selectedId: null });
     expect(reduce(vazio, { type: "selecionar", id: null })).toBe(vazio);
   });
 });
@@ -253,5 +257,61 @@ describe("arremesso interrompido", () => {
 
     expect(h.passado).toHaveLength(1);
     expect(desfazer(h).presente.layers[0].x).toBe(inicial.layers[0].x);
+  });
+});
+
+describe("telas", () => {
+  const duas = () => {
+    const s = es({ layers: [camada("a")], selectedId: "a" });
+    return reduce(s, { type: "novaTela", id: "t2", duplicar: false });
+  };
+
+  it("tela nova abre vazia, logo depois da atual e no mesmo formato", () => {
+    const s = duas();
+    expect(s.telas).toHaveLength(2);
+    expect(s.atual).toBe(1);
+    expect(s.layers).toEqual([]);
+    expect(s.telas[1].formato).toBe("1x1");
+  });
+
+  it("trocar de tela guarda as camadas da que ficou", () => {
+    let s = duas();
+    s = reduce(s, { type: "adicionar", layer: camada("b") });
+    s = reduce(s, { type: "irParaTela", indice: 0 });
+    expect(s.layers.map((l) => l.id)).toEqual(["a"]);
+    s = reduce(s, { type: "irParaTela", indice: 1 });
+    expect(s.layers.map((l) => l.id)).toEqual(["b"]);
+  });
+
+  it("duplicar copia as camadas com ids novos", () => {
+    const s = reduce(es({ layers: [camada("a")], selectedId: "a" }), {
+      type: "novaTela",
+      id: "t2",
+      duplicar: true,
+    });
+    expect(s.layers.map((l) => l.id)).toEqual(["a-t2"]);
+  });
+
+  it("trocar o formato mantém a posição relativa", () => {
+    const s = reduce(
+      es({ layers: [camada("a", { x: 720, y: 720 })], selectedId: "a" }),
+      { type: "formatoDaTela", formato: "story" },
+    );
+    expect(s.layers[0]).toMatchObject({ x: 720, y: 1280 });
+    expect(s.telas[0].formato).toBe("story");
+  });
+
+  it("não remove a última tela e, ao remover a aberta, abre a vizinha", () => {
+    const uma = es({ layers: [camada("a")], selectedId: "a" });
+    expect(reduce(uma, { type: "removerTela", indice: 0 })).toBe(uma);
+    const s = reduce(duas(), { type: "removerTela", indice: 1 });
+    expect(s.telas).toHaveLength(1);
+    expect(s.layers.map((l) => l.id)).toEqual(["a"]);
+  });
+
+  it("mover a tela aberta segue com ela", () => {
+    const s = reduce(duas(), { type: "moverTela", de: 1, para: 0 });
+    expect(s.atual).toBe(0);
+    expect(s.telas[0].id).toBe("t2");
   });
 });

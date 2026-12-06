@@ -1,5 +1,11 @@
 import type { Layer } from "@/lib/lettering";
-import type { EditorState } from "@/lib/letteringState";
+import {
+  ehFormato,
+  estadoDeUmaTela,
+  telasCompletas,
+  type EditorState,
+  type Tela,
+} from "@/lib/letteringState";
 
 const CHAVE = "lettering:rascunho";
 
@@ -7,12 +13,15 @@ const CHAVE = "lettering:rascunho";
  * Versão do formato. Se o formato da camada mudar, este número muda junto e o
  * rascunho antigo é descartado em vez de voltar quebrado na tela.
  */
-const VERSAO = 1;
+const VERSAO = 2;
 
 type Guardado = {
   versao: number;
   layers: Layer[];
   selectedId: string | null;
+  /** Da versão 2 em diante. A 1 tinha uma tela só, quadrada. */
+  telas?: Tela[];
+  atual?: number;
 };
 
 /**
@@ -26,6 +35,8 @@ export function paraGuardar(state: EditorState): Guardado {
     versao: VERSAO,
     layers: state.layers,
     selectedId: state.selectedId,
+    telas: telasCompletas(state),
+    atual: state.atual,
   };
 }
 
@@ -49,16 +60,39 @@ export function desserializar(texto: string | null): EditorState | null {
 export function validar(entrada: unknown): EditorState | null {
   try {
     const dado = entrada as Partial<Guardado>;
-    if (dado.versao !== VERSAO) return null;
-    if (!Array.isArray(dado.layers) || dado.layers.length === 0) return null;
+    // A versão 1 (uma tela só) ainda abre: vira um projeto de uma tela 1x1.
+    if (dado.versao !== VERSAO && dado.versao !== 1) return null;
 
-    // Sem camada válida não há rascunho: melhor abrir vazio do que abrir num
-    // estado que o desenho não consegue interpretar.
-    const layers = dado.layers.filter(
-      (l): l is Layer =>
-        !!l && typeof l.id === "string" && typeof l.text === "string",
-    );
-    if (layers.length === 0) return null;
+    const limpar = (lista: unknown): Layer[] =>
+      Array.isArray(lista)
+        ? lista.filter(
+            (l): l is Layer =>
+              !!l && typeof l.id === "string" && typeof l.text === "string",
+          )
+        : [];
+
+    const telas: Tela[] = Array.isArray(dado.telas)
+      ? dado.telas
+          .filter((t) => !!t && typeof t.id === "string")
+          .map((t) => ({
+            id: t.id,
+            formato: ehFormato(t.formato) ? t.formato : "1x1",
+            layers: limpar(t.layers),
+          }))
+      : [];
+
+    // Sem camada válida em lugar nenhum não há rascunho: melhor abrir vazio
+    // do que abrir num estado que o desenho não consegue interpretar.
+    if (telas.length === 0) {
+      const layers = limpar(dado.layers);
+      if (layers.length === 0) return null;
+      telas.push(estadoDeUmaTela(layers, null).telas[0]);
+    }
+    if (telas.every((t) => t.layers.length === 0)) return null;
+
+    const atual =
+      typeof dado.atual === "number" && telas[dado.atual] ? dado.atual : 0;
+    const layers = telas[atual].layers;
 
     const selectedId =
       typeof dado.selectedId === "string" &&
@@ -66,7 +100,7 @@ export function validar(entrada: unknown): EditorState | null {
         ? dado.selectedId
         : (layers[layers.length - 1]?.id ?? null);
 
-    return { layers, selectedId };
+    return { layers, selectedId, telas, atual };
   } catch {
     return null;
   }

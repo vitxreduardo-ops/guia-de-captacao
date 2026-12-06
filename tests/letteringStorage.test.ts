@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { estadoDeUmaTela } from "@/lib/letteringState";
 import type { Layer } from "@/lib/lettering";
 import {
   desserializar,
@@ -8,6 +9,9 @@ import {
   validar,
 } from "@/lib/letteringStorage";
 import type { EditorState } from "@/lib/letteringState";
+
+const es = (s: { layers: Layer[]; selectedId: string | null }): EditorState =>
+  estadoDeUmaTela(s.layers, s.selectedId);
 
 function camada(id: string, over: Partial<Layer> = {}): Layer {
   return {
@@ -40,10 +44,10 @@ function camada(id: string, over: Partial<Layer> = {}): Layer {
 
 describe("rascunho", () => {
   it("vai e volta inteiro", () => {
-    const state: EditorState = {
+    const state: EditorState = es({
       layers: [camada("a", { x: 12, rotation: 45 }), camada("b")],
       selectedId: "b",
-    };
+    });
     expect(desserializar(serializar(state))).toEqual(state);
   });
 
@@ -116,10 +120,19 @@ describe("validar", () => {
 
 describe("paraGuardar", () => {
   it("carimba a versão — é o que a volta do banco confere", () => {
-    const state: EditorState = { layers: [camada("a")], selectedId: "a" };
+    const state: EditorState = es({ layers: [camada("a")], selectedId: "a" });
     const guardado = paraGuardar(state);
-    expect(guardado).toMatchObject({ versao: 1 });
+    expect(guardado).toMatchObject({ versao: 2 });
     // O que sai daqui tem que ser aceito de volta, sem passar por texto.
     expect(validar(guardado)).toEqual(state);
+  });
+});
+
+describe("versão 1", () => {
+  it("abre como projeto de uma tela 1x1", () => {
+    const s = validar({ versao: 1, layers: [camada("a")], selectedId: "a" });
+    expect(s?.telas).toHaveLength(1);
+    expect(s?.telas[0].formato).toBe("1x1");
+    expect(s?.layers.map((l) => l.id)).toEqual(["a"]);
   });
 });

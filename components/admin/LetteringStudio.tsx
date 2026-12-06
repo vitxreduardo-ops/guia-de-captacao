@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   AlignCenter,
   BookMarked,
@@ -19,6 +20,8 @@ import {
   GripVertical,
   Layers,
   MoreHorizontal,
+  PanelLeft,
+  PanelRight,
   Minus,
   Move,
   Share2,
@@ -32,6 +35,9 @@ import {
   Trash2,
   Type,
   Upload,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   X,
 } from "lucide-react";
 import {
@@ -72,11 +78,15 @@ import {
   desfazer,
   despachar,
   encerrarGesto,
+  estadoDeUmaTela,
+  FORMATOS,
   historyOf,
   podeDesfazer,
   podeRefazer,
   refazer,
+  telasCompletas,
   type Action,
+  type Formato,
   type History,
 } from "@/lib/letteringState";
 import {
@@ -210,6 +220,25 @@ function semMovimento() {
   }
 }
 
+/**
+ * Computador ou celular? No computador o estúdio abre em três colunas (dock à
+ * esquerda, palco, camadas à direita); no celular fica a dock embaixo. O corte
+ * é o mesmo `lg:` do Tailwind, pra classe e lógica nunca discordarem.
+ */
+const TELA_LARGA = "(min-width: 1024px)";
+function assinarTelaLarga(avisar: () => void) {
+  const mq = window.matchMedia(TELA_LARGA);
+  mq.addEventListener("change", avisar);
+  return () => mq.removeEventListener("change", avisar);
+}
+function useTelaLarga() {
+  return useSyncExternalStore(
+    assinarTelaLarga,
+    () => window.matchMedia(TELA_LARGA).matches,
+    () => false,
+  );
+}
+
 /** Pulso curto onde o aparelho oferecer. No iPhone o Safari ignora, sem erro. */
 function vibrar(ms: number) {
   try {
@@ -290,10 +319,17 @@ export function LetteringStudio() {
   const [history, setHistory] = useState<History>(() => {
     const primeira = novaCamada();
     return historyOf(
-      lerRascunho() ?? { layers: [primeira], selectedId: primeira.id },
+      lerRascunho() ?? estadoDeUmaTela([primeira], primeira.id),
     );
   });
-  const { layers, selectedId } = history.presente;
+  const { layers, selectedId, telas, atual } = history.presente;
+  const formato = telas[atual].formato;
+  /**
+   * A tela aberta. `STAGE` continua sendo a medida da vista (quanto do mundo
+   * cabe na largura da janela em zoom 1); `palco` é a folha que vira arquivo.
+   */
+  const palco = FORMATOS[formato];
+  const palcoRef = useRef<{ width: number; height: number }>(palco);
 
   const despacharAcao = useCallback(
     (action: Action) => setHistory((h) => despachar(h, action)),
@@ -315,6 +351,24 @@ export function LetteringStudio() {
   const [trim, setTrim] = useState(true);
   /** null = dock fechada. Um painel de cada vez, que é o que cabe no celular. */
   const [dock, setDock] = useState<Dock | null>(null);
+  const larga = useTelaLarga();
+  // Painéis laterais do computador, como no Figma: cada um fecha sozinho e
+  // Cmd+\ some com os dois. Lembrado entre visitas.
+  const [paineis, setPaineis] = useState<{ esq: boolean; dir: boolean }>(() => {
+    if (typeof window === "undefined") return { esq: true, dir: true };
+    try {
+      return {
+        esq: true,
+        dir: true,
+        ...JSON.parse(localStorage.getItem("lettering:paineis") ?? "{}"),
+      };
+    } catch {
+      return { esq: true, dir: true };
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem("lettering:paineis", JSON.stringify(paineis));
+  }, [paineis]);
   // A ferramenta que está saindo continua desenhada enquanto a animação de
   // fechar corre: sem isso o painel encolheria vazio.
   const [fechando, setFechando] = useState<Dock | null>(null);
@@ -473,6 +527,14 @@ export function LetteringStudio() {
    */
   /** Ajustes da vista, no canto do palco. */
   const [ajustes, setAjustes] = useState(false);
+  useEffect(() => {
+    if (!ajustes) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAjustes(false);
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [ajustes]);
   const [grade, setGrade] = useState(false);
   const [encaixe, setEncaixe] = useState(true);
   const [aviso, setAviso] = useState<{
@@ -755,6 +817,21 @@ export function LetteringStudio() {
       ctx.restore();
     });
 
+    // A folha: o que fica fora dela não sai no arquivo, então fica velado, e
+    // a borda diz onde a tela termina. Nunca vai pro canvas da exportação.
+    {
+      const folha = palcoRef.current;
+      const longe = 1e5;
+      ctx.beginPath();
+      ctx.rect(-longe, -longe, longe * 2, longe * 2);
+      ctx.rect(0, 0, folha.width, folha.height);
+      ctx.fillStyle = "rgba(115, 115, 115, .28)";
+      ctx.fill("evenodd");
+      ctx.lineWidth = 1.5 / escala;
+      ctx.strokeStyle = "rgba(23, 23, 23, .45)";
+      ctx.strokeRect(0, 0, folha.width, folha.height);
+    }
+
     // A moldura é DOM por causa das alças, e acompanha o gesto pelo style —
     // como as guias, ela nunca toca o canvas da exportação.
     const escolhida = camadasRef.current.find(
@@ -992,8 +1069,13 @@ export function LetteringStudio() {
 
     // Sem nada desenhado, centralizar é o mesmo que voltar pra abertura: o
     // palco inteiro na tela.
+    const folha = palcoRef.current;
     const palcoInteiro = clamp(
-      Math.min(1, alturaVisivelRef.current / STAGE.height),
+      Math.min(
+        1,
+        alturaVisivelRef.current / folha.height,
+        STAGE.width / folha.width,
+      ) * 0.92,
       ZOOM_MIN,
       ZOOM_MAX,
     );
@@ -1001,8 +1083,8 @@ export function LetteringStudio() {
     const conteudo = unionBounds(caixas);
     if (!conteudo) {
       animarVista({
-        x: STAGE.width / 2 - STAGE.width / 2 / palcoInteiro,
-        y: STAGE.height / 2 - alturaVisivelRef.current / 2 / palcoInteiro,
+        x: folha.width / 2 - STAGE.width / 2 / palcoInteiro,
+        y: folha.height / 2 - alturaVisivelRef.current / 2 / palcoInteiro,
         z: palcoInteiro,
       });
       return;
@@ -1041,14 +1123,21 @@ export function LetteringStudio() {
    * O zoom não passa de 1: acima disso o palco já não caberia na largura.
    */
   const enquadrarPalco = useCallback(() => {
+    // A folha inteira na janela, com uma margem pra borda dela aparecer: no
+    // 16x9 é a largura que manda, no story é a altura.
+    const folha = palcoRef.current;
     const z = clamp(
-      Math.min(1, alturaVisivelRef.current / STAGE.height),
+      Math.min(
+        1,
+        alturaVisivelRef.current / folha.height,
+        STAGE.width / folha.width,
+      ) * 0.92,
       ZOOM_MIN,
       ZOOM_MAX,
     );
     camRef.current = {
-      x: STAGE.width / 2 - STAGE.width / 2 / z,
-      y: STAGE.height / 2 - alturaVisivelRef.current / 2 / z,
+      x: folha.width / 2 - STAGE.width / 2 / z,
+      y: folha.height / 2 - alturaVisivelRef.current / 2 / z,
       z,
     };
     pintar();
@@ -1060,6 +1149,14 @@ export function LetteringStudio() {
     // vazia: o primeiro enquadramento é este aqui.
     if (!vistaTocadaRef.current) enquadrarPalco();
   }, [enquadrarPalco]);
+
+  // Outra tela ou outro tamanho: a folha muda e a vista volta a enquadrá-la
+  // inteira, senão o story abriria cortado na altura do quadrado.
+  useEffect(() => {
+    palcoRef.current = palco;
+    vistaTocadaRef.current = false;
+    enquadrarRef.current();
+  }, [palco, atual]);
 
   /** Guarda o rascunho a cada mudança: fechar a aba não pode custar o layout. */
   useEffect(() => {
@@ -1088,6 +1185,15 @@ export function LetteringStudio() {
       }
 
       const comando = e.metaKey || e.ctrlKey;
+
+      if (comando && e.key === "\\") {
+        e.preventDefault();
+        setPaineis((p) => {
+          const algum = p.esq || p.dir;
+          return { esq: !algum, dir: !algum };
+        });
+        return;
+      }
 
       if (comando && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -1235,7 +1341,7 @@ export function LetteringStudio() {
         { x, y },
         size,
         outrasCaixas(id),
-        STAGE,
+        palcoRef.current,
         STAGE.width * 0.012,
       );
       const grudouAgora =
@@ -1295,8 +1401,8 @@ export function LetteringStudio() {
       // O destino fica dentro do palco: sem esse limite um arremesso mandava a
       // peça pra fora da tela, onde não há como tocar nela de novo.
       const destino = {
-        x: clamp(vivo.x + projetar(vx), 0, STAGE.width),
-        y: clamp(vivo.y + projetar(vy), 0, STAGE.height),
+        x: clamp(vivo.x + projetar(vx), 0, palcoRef.current.width),
+        y: clamp(vivo.y + projetar(vy), 0, palcoRef.current.height),
       };
       const alvo = comImã(id, destino.x, destino.y);
 
@@ -1516,7 +1622,7 @@ export function LetteringStudio() {
       agora - anterior.t < 300
     ) {
       setSelectedId(alvo.id);
-      setDock("texto");
+      if (!larga) setDock("texto");
       requestAnimationFrame(() => {
         const campo = document.getElementById("lettering-text");
         if (campo instanceof HTMLTextAreaElement) {
@@ -1854,7 +1960,7 @@ export function LetteringStudio() {
             right: cru.right + folga,
             bottom: cru.bottom + folga,
           }
-        : { left: 0, top: 0, right: STAGE.width, bottom: STAGE.height };
+        : { left: 0, top: 0, right: palco.width, bottom: palco.height };
 
     const width = Math.max(1, area.right - area.left);
     const height = Math.max(1, area.bottom - area.top);
@@ -1894,6 +2000,44 @@ export function LetteringStudio() {
     }, "image/png");
   }
 
+  /**
+   * Baixa um PNG por tela, numerado na ordem do carrossel. Sem recorte: num
+   * carrossel todas as telas precisam sair do mesmo tamanho.
+   */
+  async function exportarTelas() {
+    const lista = telasCompletas(history.presente);
+    for (const [i, tela] of lista.entries()) {
+      const f = FORMATOS[tela.formato];
+      const escala = safeScale(f.width, f.height, qualidade);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(f.width * escala);
+      canvas.height = Math.ceil(f.height * escala);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.scale(escala, escala);
+      tela.layers.forEach((layer) => {
+        if (layer.hidden) return;
+        ctx.save();
+        ctx.translate(layer.x, layer.y);
+        ctx.rotate((layer.rotation * Math.PI) / 180);
+        drawLayer(ctx, layer);
+        ctx.restore();
+      });
+      const blob = await new Promise<Blob | null>((ok) =>
+        canvas.toBlob(ok, "image/png"),
+      );
+      if (!blob) continue;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `lettering-${String(i + 1).padStart(2, "0")}.png`;
+      link.click();
+      URL.revokeObjectURL(url);
+      // O navegador ignora downloads em rajada; um respiro entre eles resolve.
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+  }
+
   /** Entrega o PNG pra folha de compartilhamento do sistema. */
   async function compartilhar() {
     const file = arquivoRef.current;
@@ -1909,8 +2053,15 @@ export function LetteringStudio() {
   }
 
   function adicionar(layer: Layer) {
-    despacharAcao({ type: "adicionar", layer });
-    setDock("texto");
+    // `novaCamada` nasce no centro do quadrado; numa tela de outro tamanho o
+    // centro é outro.
+    const noCentro =
+      layer.x === STAGE.width / 2 && layer.y === STAGE.height / 2
+        ? { ...layer, x: palco.width / 2, y: palco.height / 2 }
+        : layer;
+    despacharAcao({ type: "adicionar", layer: noCentro });
+    // No computador as propriedades já estão na coluna da direita.
+    if (!larga) setDock("texto");
   }
 
   function duplicar(id: string) {
@@ -1956,7 +2107,7 @@ export function LetteringStudio() {
     if (!selected) return;
     const size = sizes.get(selected.id);
     if (!size) return;
-    patch(alignedPosition(selected, size, modo, STAGE));
+    patch(alignedPosition(selected, size, modo, palco));
   }
 
   function distribuir(eixo: "x" | "y") {
@@ -2154,15 +2305,636 @@ export function LetteringStudio() {
   );
 
 
+  /** Lista de camadas: vai no painel da dock no celular e na lateral no computador. */
+  const listaDeCamadas = (
+              <DndContext
+                // Id fixo: sem ele o dnd-kit numera os textos de
+                // acessibilidade em ordem de montagem, e servidor e cliente
+                // chegam a números diferentes.
+                id="lettering-camadas"
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={reordenar}
+              >
+                <SortableContext
+                  items={daFrentePraTras.map((l) => l.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <ul className="space-y-1">
+                    {daFrentePraTras.map((layer) => (
+                      <LinhaDeCamada
+                        key={layer.id}
+                        layer={layer}
+                        selecionada={layer.id === selectedId}
+                        onSelecionar={() => setSelectedId(layer.id)}
+                        onAlternarVisivel={() =>
+                          despacharAcao({
+                            type: "alterar",
+                            id: layer.id,
+                            patch: { hidden: !layer.hidden },
+                          })
+                        }
+                        onDuplicar={() => duplicar(layer.id)}
+                        onRemover={() => remover(layer.id)}
+                      />
+                    ))}
+                  </ul>
+                </SortableContext>
+              </DndContext>
+  );
+
+  /** Alinhar e distribuir: mesmo esquema da lista de camadas. */
+  const controlesDeAlinhar = (
+    <>
+              <div className="space-y-1.5">
+                <p className={LABEL}>Alinhar no palco</p>
+                <div className="grid grid-cols-6 gap-1">
+                  {(
+                    [
+                      ["esquerda", AlignStartVertical, "Alinhar à esquerda"],
+                      [
+                        "centro",
+                        AlignCenterVertical,
+                        "Centralizar na horizontal",
+                      ],
+                      ["direita", AlignEndVertical, "Alinhar à direita"],
+                      ["topo", AlignStartHorizontal, "Alinhar ao topo"],
+                      [
+                        "meio",
+                        AlignCenterHorizontal,
+                        "Centralizar na vertical",
+                      ],
+                      ["base", AlignEndHorizontal, "Alinhar à base"],
+                    ] as const
+                  ).map(([modo, Icone, rotulo]) => (
+                    <button
+                      key={modo}
+                      type="button"
+                      aria-label={rotulo}
+                      title={rotulo}
+                      disabled={!selected}
+                      onClick={() => alinhar(modo)}
+                      className="grid h-11 place-items-center rounded-md border border-neutral-200 text-neutral-700 disabled:opacity-40"
+                    >
+                      <Icone aria-hidden="true" className="size-4" />
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs leading-relaxed tracking-[0.01em] text-neutral-500">
+                  Vale pra camada escolhida, contando a caixa já girada.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className={LABEL}>Distribuir</p>
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    disabled={layers.length < 3}
+                    onClick={() => distribuir("x")}
+                    className="h-11 rounded-md border border-neutral-200 text-sm text-neutral-700 disabled:opacity-40"
+                  >
+                    <AlignHorizontalSpaceAround
+                      aria-hidden="true"
+                      className="mr-1 inline size-4"
+                    />
+                    Na horizontal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={layers.length < 3}
+                    onClick={() => distribuir("y")}
+                    className="h-11 rounded-md border border-neutral-200 text-sm text-neutral-700 disabled:opacity-40"
+                  >
+                    <AlignVerticalSpaceAround
+                      aria-hidden="true"
+                      className="mr-1 inline size-4"
+                    />
+                    Na vertical
+                  </button>
+                </div>
+                <p className="text-xs leading-relaxed tracking-[0.01em] text-neutral-500">
+                  Espaça todas as camadas por igual, mantendo as das pontas no
+                  lugar. Precisa de três ou mais.
+                </p>
+              </div>
+    </>
+  );
+
+  /*
+   * Campos da camada escolhida. Funções em vez de JSX pronto porque dependem
+   * de haver camada; servem ao painel da dock no celular e às seções da
+   * coluna da direita no computador.
+   */
+  function camposTexto() {
+    if (!selected) return null;
+    return (
+      <>
+                      <div className="space-y-1.5">
+                        <label className={LABEL} htmlFor="lettering-text">
+                          {selected.kind === "emoji" ? "Emoji" : "Texto"}
+                        </label>
+                        <textarea
+                          id="lettering-text"
+                          value={selected.text}
+                          onChange={(e) => patch({ text: e.target.value })}
+                          rows={selected.kind === "emoji" ? 1 : 3}
+                          className={INPUT}
+                        />
+                        {selected.kind === "emoji" ? (
+                          <div className="flex flex-wrap gap-1">
+                            {EMOJI_RAPIDOS.map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => patch({ text: emoji })}
+                                className="rounded border border-neutral-200 px-3 py-2 text-lg hover:bg-neutral-50"
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {selected.kind === "text" ? (
+                        <div className="space-y-1.5">
+                          <label className={LABEL} htmlFor="lettering-font">
+                            Fonte
+                          </label>
+                          <select
+                            id="lettering-font"
+                            value={grupoAtual?.label ?? ""}
+                            onChange={(e) => {
+                              const grupo = catalogo.find(
+                                (g) => g.label === e.target.value,
+                              );
+                              if (!grupo) return;
+                              // Mantém o peso atual quando a fonte nova tem
+                              // esse peso: trocar de família não é trocar de
+                              // peso.
+                              const opcao =
+                                grupo.opcoes.find(
+                                  (o) => o.weight === pesoAtual,
+                                ) ??
+                                grupo.opcoes.find(
+                                  (o) => o.weight === "Regular",
+                                ) ??
+                                grupo.opcoes[0];
+                              void aplicarFonte(opcao);
+                            }}
+                            className={INPUT}
+                          >
+                            {!grupoAtual ? <option value="">—</option> : null}
+                            {agrupadoPorCategoria(catalogo).map(
+                              ([categoria, grupos]) => (
+                                <optgroup
+                                  key={categoria}
+                                  label={categoria || "sem categoria"}
+                                >
+                                  {grupos.map((grupo) => (
+                                    <option
+                                      key={grupo.label}
+                                      value={grupo.label}
+                                    >
+                                      {grupo.label}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              ),
+                            )}
+                          </select>
+                          {grupoAtual && grupoAtual.opcoes.length > 1 ? (
+                            <>
+                              <label
+                                className={LABEL}
+                                htmlFor="lettering-font-weight"
+                              >
+                                Peso
+                              </label>
+                              <select
+                                id="lettering-font-weight"
+                                value={pesoAtual}
+                                onChange={(e) => {
+                                  const opcao = grupoAtual.opcoes.find(
+                                    (o) => o.weight === e.target.value,
+                                  );
+                                  if (opcao) void aplicarFonte(opcao);
+                                }}
+                                className={INPUT}
+                              >
+                                {grupoAtual.opcoes.map((o) => (
+                                  <option key={o.family} value={o.weight}>
+                                    {o.weight || "Regular"}
+                                  </option>
+                                ))}
+                              </select>
+                            </>
+                          ) : null}
+                          <label className="inline-flex cursor-pointer items-center gap-2 py-2 text-sm text-neutral-600">
+                            <Upload aria-hidden="true" className="size-4" />
+                            Carregar fonte do cliente
+                            <input
+                              type="file"
+                              accept="font/*,.ttf,.otf,.ttc,.woff,.woff2,.TTF,.OTF"
+                              className="sr-only"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) void loadFont(file);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                          {fontError ? (
+                            <p role="alert" className="text-sm text-red-600">
+                              {fontError}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+      </>
+    );
+  }
+
+  function camposEstilo() {
+    if (!selected) return null;
+    return (
+                    <div className="grid grid-cols-2 gap-3">
+                      <CampoNumero
+                        id="lettering-size"
+                        rotulo="Tamanho"
+                        valor={selected.size}
+                        min={8}
+                        max={900}
+                        onChange={(size) => patch({ size }, "campo:size")}
+                        onFim={fecharPasso}
+                      />
+                      <CampoNumero
+                        id="lettering-rotation"
+                        rotulo="Girar"
+                        valor={selected.rotation}
+                        min={-180}
+                        max={180}
+                        onChange={(rotation) =>
+                          patch({ rotation }, "campo:rotation")
+                        }
+                        onFim={fecharPasso}
+                      />
+                      <div className="space-y-1.5">
+                        <label className={LABEL} htmlFor="lettering-color">
+                          Cor
+                        </label>
+                        <input
+                          id="lettering-color"
+                          type="color"
+                          value={selected.color}
+                          onChange={(e) => patch({ color: e.target.value })}
+                          className="h-11 w-full rounded-md border border-neutral-200 bg-white p-1"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className={LABEL} htmlFor="lettering-align">
+                          Alinhamento
+                        </label>
+                        <select
+                          id="lettering-align"
+                          value={selected.align}
+                          onChange={(e) =>
+                            patch({ align: e.target.value as Layer["align"] })
+                          }
+                          className={INPUT}
+                        >
+                          <option value="left">Esquerda</option>
+                          <option value="center">Centro</option>
+                          <option value="right">Direita</option>
+                        </select>
+                      </div>
+                      <CampoNumero
+                        id="lettering-line-height"
+                        rotulo="Entrelinha"
+                        valor={selected.lineHeight}
+                        min={0.5}
+                        max={3}
+                        passo={0.05}
+                        onChange={(lineHeight) =>
+                          patch({ lineHeight }, "campo:lineHeight")
+                        }
+                        onFim={fecharPasso}
+                      />
+                      <CampoNumero
+                        id="lettering-tracking"
+                        rotulo="Espaçamento"
+                        valor={selected.tracking}
+                        onChange={(tracking) =>
+                          patch({ tracking }, "campo:tracking")
+                        }
+                        onFim={fecharPasso}
+                      />
+                    </div>
+    );
+  }
+
+  function camposEfeitos() {
+    if (!selected) return null;
+    return (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <CampoNumero
+                          id="lettering-stroke"
+                          rotulo="Contorno"
+                          valor={selected.stroke}
+                          min={0}
+                          max={60}
+                          onChange={(stroke) =>
+                            patch({ stroke }, "campo:stroke")
+                          }
+                          onFim={fecharPasso}
+                        />
+                        <div className="space-y-1.5">
+                          <label
+                            className={LABEL}
+                            htmlFor="lettering-stroke-color"
+                          >
+                            Cor do contorno
+                          </label>
+                          <input
+                            id="lettering-stroke-color"
+                            type="color"
+                            value={selected.strokeColor}
+                            onChange={(e) =>
+                              patch({ strokeColor: e.target.value })
+                            }
+                            disabled={selected.stroke === 0}
+                            className="h-11 w-full rounded-md border border-neutral-200 bg-white p-1 disabled:opacity-50"
+                          />
+                        </div>
+                      </div>
+
+                      <label className="flex cursor-pointer items-center gap-2 py-1 text-sm font-medium text-neutral-700">
+                        <input
+                          type="checkbox"
+                          checked={selected.shadow}
+                          onChange={(e) => patch({ shadow: e.target.checked })}
+                          className="size-5 accent-neutral-900"
+                        />
+                        Sombra projetada
+                      </label>
+                      {selected.shadow ? (
+                        <div className="grid grid-cols-2 gap-3">
+                          <CampoNumero
+                            id="lettering-shadow-blur"
+                            rotulo="Desfoque"
+                            valor={selected.shadowBlur}
+                            min={0}
+                            onChange={(shadowBlur) =>
+                              patch({ shadowBlur }, "campo:shadowBlur")
+                            }
+                            onFim={fecharPasso}
+                          />
+                          <div className="space-y-1.5">
+                            <label
+                              className={LABEL}
+                              htmlFor="lettering-shadow-color"
+                            >
+                              Cor da sombra
+                            </label>
+                            <input
+                              id="lettering-shadow-color"
+                              type="color"
+                              value={selected.shadowColor}
+                              onChange={(e) =>
+                                patch({ shadowColor: e.target.value })
+                              }
+                              className="h-11 w-full rounded-md border border-neutral-200 bg-white p-1"
+                            />
+                          </div>
+                          <CampoNumero
+                            id="lettering-shadow-x"
+                            rotulo="Deslocar X"
+                            valor={selected.shadowX}
+                            onChange={(shadowX) =>
+                              patch({ shadowX }, "campo:shadowX")
+                            }
+                            onFim={fecharPasso}
+                          />
+                          <CampoNumero
+                            id="lettering-shadow-y"
+                            rotulo="Deslocar Y"
+                            valor={selected.shadowY}
+                            onChange={(shadowY) =>
+                              patch({ shadowY }, "campo:shadowY")
+                            }
+                            onFim={fecharPasso}
+                          />
+                        </div>
+                      ) : null}
+
+                      <label className="flex cursor-pointer items-center gap-2 py-1 text-sm font-medium text-neutral-700">
+                        <input
+                          type="checkbox"
+                          checked={selected.box}
+                          onChange={(e) => patch({ box: e.target.checked })}
+                          className="size-5 accent-neutral-900"
+                        />
+                        Fundo atrás do texto
+                      </label>
+                      {selected.box ? (
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <label
+                              className={LABEL}
+                              htmlFor="lettering-box-color"
+                            >
+                              Cor do fundo
+                            </label>
+                            <input
+                              id="lettering-box-color"
+                              type="color"
+                              value={selected.boxColor}
+                              onChange={(e) =>
+                                patch({ boxColor: e.target.value })
+                              }
+                              className="h-11 w-full rounded-md border border-neutral-200 bg-white p-1"
+                            />
+                          </div>
+                          <CampoNumero
+                            id="lettering-box-radius"
+                            rotulo="Cantos"
+                            valor={selected.boxRadius}
+                            min={0}
+                            onChange={(boxRadius) =>
+                              patch({ boxRadius }, "campo:boxRadius")
+                            }
+                            onFim={fecharPasso}
+                          />
+                          <div className="col-span-2">
+                            <CampoNumero
+                              id="lettering-box-padding"
+                              rotulo="Respiro"
+                              valor={selected.boxPadding}
+                              onChange={(boxPadding) =>
+                                patch({ boxPadding }, "campo:boxPadding")
+                              }
+                              onFim={fecharPasso}
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+    );
+  }
+
+  /**
+   * Alinhar e distribuir no computador: uma fileira de ícones, como no Figma.
+   * A explicação de cada um vai no tooltip em vez de texto fixo na coluna.
+   */
+  const barraDeAlinhar = (
+    <div className="flex items-center justify-between gap-0.5">
+      {(
+        [
+          ["esquerda", AlignStartVertical, "Alinhar à esquerda (conta a caixa já girada)"],
+          ["centro", AlignCenterVertical, "Centralizar na horizontal"],
+          ["direita", AlignEndVertical, "Alinhar à direita"],
+          ["topo", AlignStartHorizontal, "Alinhar ao topo"],
+          ["meio", AlignCenterHorizontal, "Centralizar na vertical"],
+          ["base", AlignEndHorizontal, "Alinhar à base"],
+        ] as const
+      ).map(([modo, Icone, rotulo]) => (
+        <button
+          key={modo}
+          type="button"
+          aria-label={rotulo}
+          title={rotulo}
+          disabled={!selected}
+          onClick={() => alinhar(modo)}
+          className="grid size-8 place-items-center rounded-md text-neutral-700 hover:bg-neutral-100 disabled:opacity-30"
+        >
+          <Icone aria-hidden="true" className="size-4" />
+        </button>
+      ))}
+      <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-neutral-200" />
+      {(
+        [
+          ["x", AlignHorizontalSpaceAround, "Distribuir na horizontal: espaça todas por igual, mantendo as das pontas (precisa de três ou mais)"],
+          ["y", AlignVerticalSpaceAround, "Distribuir na vertical: espaça todas por igual, mantendo as das pontas (precisa de três ou mais)"],
+        ] as const
+      ).map(([eixo, Icone, rotulo]) => (
+        <button
+          key={eixo}
+          type="button"
+          aria-label={rotulo}
+          title={rotulo}
+          disabled={layers.length < 3}
+          onClick={() => distribuir(eixo)}
+          className="grid size-8 place-items-center rounded-md text-neutral-700 hover:bg-neutral-100 disabled:opacity-30"
+        >
+          <Icone aria-hidden="true" className="size-4" />
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-3 pb-44 lg:max-w-2xl">
+    <div
+      className="mx-auto flex w-full max-w-md flex-col gap-3 pb-44 lg:fixed lg:inset-0 lg:z-[60] lg:grid lg:max-w-none lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-3 lg:bg-neutral-100 lg:p-3"
+      style={
+        larga
+          ? {
+              gridTemplateColumns: `${paineis.esq ? (selected ? "17rem" : "3.25rem") : "0"} minmax(0,1fr) ${paineis.dir ? "16rem" : "0"}`,
+            }
+          : undefined
+      }
+    >
+      {/* No computador o estúdio sai da moldura do admin e toma a tela, como
+          Notas: barra fina no topo com a volta pro painel. */}
+      {larga ? (
+        <header className="col-span-3 flex items-center gap-3 px-1">
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-neutral-600 hover:bg-white hover:text-neutral-900"
+          >
+            <ChevronDown aria-hidden="true" className="size-4 rotate-90" />
+            Painel
+          </Link>
+          <h1 className="text-sm font-semibold text-neutral-900">Lettering</h1>
+          <div className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              title="Painel de propriedades (Cmd+\)"
+              aria-label="Painel de propriedades"
+              aria-pressed={paineis.esq}
+              onClick={() => setPaineis((p) => ({ ...p, esq: !p.esq }))}
+              className="grid size-8 place-items-center rounded-md text-neutral-600 hover:bg-white hover:text-neutral-900 disabled:opacity-30"
+            >
+              <PanelLeft aria-hidden="true" className="size-4" />
+            </button>
+            <button
+              type="button"
+              title="Painel de camadas (Cmd+\)"
+              aria-label="Painel de camadas"
+              aria-pressed={paineis.dir}
+              onClick={() => setPaineis((p) => ({ ...p, dir: !p.dir }))}
+              className="grid size-8 place-items-center rounded-md text-neutral-600 hover:bg-white hover:text-neutral-900 disabled:opacity-30"
+            >
+              <PanelRight aria-hidden="true" className="size-4" />
+            </button>
+            <span className="mx-1 h-5 w-px bg-neutral-300" />
+            <button
+              type="button"
+              title="Desfazer (Cmd+Z)"
+              aria-label="Desfazer"
+              disabled={!podeDesfazer(history)}
+              onClick={() => setHistory(desfazer)}
+              className="grid size-8 place-items-center rounded-md text-neutral-600 hover:bg-white hover:text-neutral-900 disabled:opacity-30"
+            >
+              <Undo2 aria-hidden="true" className="size-4" />
+            </button>
+            <button
+              type="button"
+              title="Refazer (Cmd+Shift+Z)"
+              aria-label="Refazer"
+              disabled={!podeRefazer(history)}
+              onClick={() => setHistory(refazer)}
+              className="grid size-8 place-items-center rounded-md text-neutral-600 hover:bg-white hover:text-neutral-900 disabled:opacity-30"
+            >
+              <Redo2 aria-hidden="true" className="size-4" />
+            </button>
+            <button
+              type="button"
+              title="Centralizar a vista"
+              aria-label="Centralizar a vista"
+              onClick={centralizar}
+              className="grid size-8 place-items-center rounded-md text-neutral-600 hover:bg-white hover:text-neutral-900 disabled:opacity-30"
+            >
+              <Crosshair aria-hidden="true" className="size-4" />
+            </button>
+            <Button
+              size="sm"
+              className="ml-2"
+              aria-pressed={dock === "exportar"}
+              onClick={() => {
+                setAjustes(false);
+                setOrigemDoPainel(null);
+                if (dock === "exportar") fecharDock();
+                else {
+                  setFechando(null);
+                  setDock("exportar");
+                }
+              }}
+            >
+              <Download aria-hidden="true" data-icon="inline-start" />
+              Exportar
+            </Button>
+          </div>
+        </header>
+      ) : null}
       {/* O palco é a peça: no celular ele fica no topo e gruda, pra editar
           vendo o resultado sem precisar rolar a página. */}
-      <div className="relative sticky top-0 z-10 -mx-4 bg-neutral-50 px-4 py-2 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
+      <div className="relative sticky top-0 z-10 -mx-4 bg-neutral-50 px-4 py-2 lg:col-start-2 lg:row-start-2 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:mx-0 lg:bg-transparent lg:p-0">
         <div
           ref={stageRef}
           onPointerDown={onPointerDown}
-          className="relative h-[76svh] w-full touch-none select-none lg:h-[70svh]"
+          className="relative h-[66svh] w-full touch-none select-none lg:h-auto lg:min-h-0 lg:flex-1"
         >
           {/* O recorte fica só em volta do desenho. Estava no palco inteiro, e
               levava junto as alças da camada encostada na borda — some a alça,
@@ -2285,7 +3057,10 @@ export function LetteringStudio() {
             type="button"
             aria-label="Ajustes do palco"
             aria-expanded={ajustes}
-            onClick={() => setAjustes((aberto) => !aberto)}
+            onClick={() => {
+              if (dock) fecharDock();
+              setAjustes((aberto) => !aberto);
+            }}
             className={`grid size-10 place-items-center rounded-full border shadow-md transition-transform duration-100 active:scale-95 ${
               ajustes
                 ? "border-neutral-900 bg-neutral-900 text-white"
@@ -2394,6 +3169,116 @@ export function LetteringStudio() {
           ) : null}
         </div>
 
+        {/* Telas do carrossel: cada uma com seu tamanho. */}
+        <div className="mt-2 flex items-center gap-1.5 overflow-x-auto rounded-md border border-neutral-200 bg-white p-1.5 shadow-sm">
+          {telas.map((tela, i) => {
+            const f = FORMATOS[tela.formato];
+            const ativa = i === atual;
+            return (
+              <button
+                key={tela.id}
+                type="button"
+                onClick={() => despacharAcao({ type: "irParaTela", indice: i })}
+                aria-pressed={ativa}
+                title={`Tela ${i + 1} · ${f.rotulo}`}
+                className={`flex h-9 flex-none items-center gap-1.5 rounded-md px-2 text-xs tabular-nums ${
+                  ativa
+                    ? "bg-neutral-900 text-white"
+                    : "text-neutral-600 hover:bg-neutral-100"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="block rounded-[2px] border border-current"
+                  style={{
+                    width: (14 * f.width) / Math.max(f.width, f.height),
+                    height: (14 * f.height) / Math.max(f.width, f.height),
+                  }}
+                />
+                {i + 1}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            title="Nova tela"
+            aria-label="Nova tela"
+            onClick={() =>
+              despacharAcao({
+                type: "novaTela",
+                id: `tela-${Date.now().toString(36)}`,
+                duplicar: false,
+              })
+            }
+            className="flex size-9 flex-none items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+          </button>
+          <span className="mx-1 h-5 w-px flex-none bg-neutral-200" />
+          <select
+            aria-label="Tamanho da tela"
+            value={formato}
+            onChange={(e) =>
+              despacharAcao({
+                type: "formatoDaTela",
+                formato: e.target.value as Formato,
+              })
+            }
+            className="h-9 flex-none rounded-md border border-neutral-200 bg-white px-2 text-xs"
+          >
+            {(Object.keys(FORMATOS) as Formato[]).map((k) => (
+              <option key={k} value={k}>
+                {FORMATOS[k].rotulo}
+              </option>
+            ))}
+          </select>
+          {[
+            {
+              rotulo: "Mover pra esquerda",
+              icone: <ChevronLeft aria-hidden="true" className="size-4" />,
+              off: atual === 0,
+              acao: () =>
+                despacharAcao({ type: "moverTela", de: atual, para: atual - 1 }),
+            },
+            {
+              rotulo: "Mover pra direita",
+              icone: <ChevronRight aria-hidden="true" className="size-4" />,
+              off: atual === telas.length - 1,
+              acao: () =>
+                despacharAcao({ type: "moverTela", de: atual, para: atual + 1 }),
+            },
+            {
+              rotulo: "Duplicar tela",
+              icone: <Copy aria-hidden="true" className="size-4" />,
+              off: false,
+              acao: () =>
+                despacharAcao({
+                  type: "novaTela",
+                  id: `tela-${Date.now().toString(36)}`,
+                  duplicar: true,
+                }),
+            },
+            {
+              rotulo: "Excluir tela",
+              icone: <Trash2 aria-hidden="true" className="size-4" />,
+              off: telas.length === 1,
+              acao: () => despacharAcao({ type: "removerTela", indice: atual }),
+            },
+          ].map(({ rotulo, icone, off, acao }) => (
+            <button
+              key={rotulo}
+              type="button"
+              title={rotulo}
+              aria-label={rotulo}
+              disabled={off}
+              onClick={acao}
+              className="flex size-9 flex-none items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 disabled:opacity-30"
+            >
+              {icone}
+            </button>
+          ))}
+        </div>
+
         {aviso ? (
           <div
             role="status"
@@ -2427,6 +3312,102 @@ export function LetteringStudio() {
 
 
       </div>
+
+      {/* No computador sobra largura: alinhar e camadas ficam sempre à vista
+          numa coluna própria, sem abrir e fechar painel. */}
+      {larga && paineis.esq ? (
+        <aside
+          aria-label="Propriedades"
+          className="col-start-1 row-start-2 flex h-full min-h-0 flex-col overflow-hidden rounded-[14px] border border-neutral-200 bg-white"
+        >
+          <div className="min-h-0 flex-1 overflow-auto">
+            {selected ? (
+              <>
+                <Secao titulo="Posição" id="lettering-secao-posicao">
+                  <div className="grid grid-cols-2 gap-3">
+                    <CampoNumero
+                      id="lettering-x"
+                      rotulo="X"
+                      valor={Math.round(selected.x)}
+                      onChange={(x) => patch({ x }, "campo:x")}
+                      onFim={fecharPasso}
+                    />
+                    <CampoNumero
+                      id="lettering-y"
+                      rotulo="Y"
+                      valor={Math.round(selected.y)}
+                      onChange={(y) => patch({ y }, "campo:y")}
+                      onFim={fecharPasso}
+                    />
+                  </div>
+                </Secao>
+                <Secao
+                  titulo={selected.kind === "emoji" ? "Emoji" : "Texto"}
+                  id="lettering-secao-texto"
+                >
+                  <div className="space-y-3">{camposTexto()}</div>
+                </Secao>
+                <Secao titulo="Estilo" id="lettering-secao-estilo">
+                  {camposEstilo()}
+                </Secao>
+                <Secao titulo="Efeitos" id="lettering-secao-efeitos">
+                  {camposEfeitos()}
+                </Secao>
+              </>
+            ) : (
+              // Sem camada escolhida a coluna vira um trilho fino. Cada ícone
+              // escolhe a camada de cima e abre direto na seção dele; num palco
+              // vazio, cria um texto.
+              <div className="flex flex-col items-center gap-1 py-2">
+                {(
+                  [
+                    ["posicao", "Posição", Move],
+                    ["texto", "Texto", Type],
+                    ["estilo", "Estilo", Palette],
+                    ["efeitos", "Efeitos", Sparkles],
+                  ] as const
+                ).map(([chave, rotulo, Icone]) => (
+                  <button
+                    key={chave}
+                    type="button"
+                    title={rotulo}
+                    aria-label={rotulo}
+                    onClick={() => {
+                      const deCima = layers[layers.length - 1];
+                      if (!deCima) {
+                        adicionar(novaCamada({ text: "Texto" }));
+                        return;
+                      }
+                      setSelectedId(deCima.id);
+                      requestAnimationFrame(() =>
+                        document
+                          .getElementById(`lettering-secao-${chave}`)
+                          ?.scrollIntoView({ block: "start" }),
+                      );
+                    }}
+                    className="grid size-9 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                  >
+                    <Icone aria-hidden="true" className="size-4" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+      ) : null}
+      {larga && paineis.dir ? (
+        <aside
+          aria-label="Camadas"
+          className="col-start-3 row-start-2 flex h-full min-h-0 flex-col overflow-hidden rounded-[14px] border border-neutral-200 bg-white"
+        >
+          <div className="border-b border-neutral-200 px-2 py-1.5">
+            {barraDeAlinhar}
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto">
+            <Secao titulo="Camadas">{listaDeCamadas}</Secao>
+          </div>
+        </aside>
+      ) : null}
 
       {/* A biblioteca não cabe num painel de 40% da tela: são peças salvas,
           fontes de cliente e um formulário de envio. Ela toma a tela inteira,
@@ -2737,7 +3718,10 @@ export function LetteringStudio() {
           celular. Cor sólida em vez de vidro: aqui embaixo passa a peça, e
           material translúcido brigaria com ela. */}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 px-3"
+        // No computador a dock sai do rodapé e vira coluna à esquerda do palco.
+        // O painel abre colado nela, por cima do palco: empurrar o palco a cada
+        // ferramenta aberta faria a peça pular de lugar.
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 px-3 lg:relative lg:col-start-2 lg:row-start-2 lg:inset-auto lg:mb-16 lg:self-end lg:justify-self-center lg:px-0 lg:pb-0!"
         style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       >
         {aba && aba !== "biblioteca" ? (
@@ -2750,7 +3734,9 @@ export function LetteringStudio() {
             style={
               origemDoPainel === null
                 ? undefined
-                : { transformOrigin: `${origemDoPainel}px 100%` }
+                : {
+                    transformOrigin: `${origemDoPainel}px 100%`,
+                  }
             }
             // Só a animação do próprio painel encerra a saída: as de dentro
             // sobem por aqui também e desmontariam o cartão no meio dela.
@@ -2762,7 +3748,7 @@ export function LetteringStudio() {
             // Cartão próprio, com o mesmo raio da dock: sem uma borda visível o
             // painel se confundia com o palco e não dava pra ver onde um
             // acabava e o outro começava.
-            className="lettering-painel pointer-events-auto max-h-[40svh] w-full max-w-md overflow-auto rounded-[28px] border border-neutral-200 bg-neutral-100 shadow-xl"
+            className="lettering-painel pointer-events-auto max-h-[40svh] w-full max-w-md overflow-auto rounded-[28px] border border-neutral-200 bg-neutral-100 shadow-xl lg:absolute lg:bottom-full lg:left-1/2 lg:mb-2 lg:-ml-56 lg:max-h-[60svh] lg:w-md"
           >
             <div hidden={aba !== "emoji"} className="space-y-3 p-3">
               <Button
@@ -2809,115 +3795,11 @@ export function LetteringStudio() {
             {/* A lista vem de cima pra baixo como as camadas aparecem na
                 peça: a primeira linha é a que fica na frente. */}
             <div hidden={aba !== "camadas"} className="p-2">
-              <DndContext
-                // Id fixo: sem ele o dnd-kit numera os textos de
-                // acessibilidade em ordem de montagem, e servidor e cliente
-                // chegam a números diferentes.
-                id="lettering-camadas"
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragEnd={reordenar}
-              >
-                <SortableContext
-                  items={daFrentePraTras.map((l) => l.id)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  <ul className="space-y-1">
-                    {daFrentePraTras.map((layer) => (
-                      <LinhaDeCamada
-                        key={layer.id}
-                        layer={layer}
-                        selecionada={layer.id === selectedId}
-                        onSelecionar={() => setSelectedId(layer.id)}
-                        onAlternarVisivel={() =>
-                          despacharAcao({
-                            type: "alterar",
-                            id: layer.id,
-                            patch: { hidden: !layer.hidden },
-                          })
-                        }
-                        onDuplicar={() => duplicar(layer.id)}
-                        onRemover={() => remover(layer.id)}
-                      />
-                    ))}
-                  </ul>
-                </SortableContext>
-              </DndContext>
+              {larga ? null : listaDeCamadas}
             </div>
 
             <div hidden={aba !== "alinhar"} className="space-y-3 p-3">
-              <div className="space-y-1.5">
-                <p className={LABEL}>Alinhar no palco</p>
-                <div className="grid grid-cols-6 gap-1">
-                  {(
-                    [
-                      ["esquerda", AlignStartVertical, "Alinhar à esquerda"],
-                      [
-                        "centro",
-                        AlignCenterVertical,
-                        "Centralizar na horizontal",
-                      ],
-                      ["direita", AlignEndVertical, "Alinhar à direita"],
-                      ["topo", AlignStartHorizontal, "Alinhar ao topo"],
-                      [
-                        "meio",
-                        AlignCenterHorizontal,
-                        "Centralizar na vertical",
-                      ],
-                      ["base", AlignEndHorizontal, "Alinhar à base"],
-                    ] as const
-                  ).map(([modo, Icone, rotulo]) => (
-                    <button
-                      key={modo}
-                      type="button"
-                      aria-label={rotulo}
-                      title={rotulo}
-                      disabled={!selected}
-                      onClick={() => alinhar(modo)}
-                      className="grid h-11 place-items-center rounded-md border border-neutral-200 text-neutral-700 disabled:opacity-40"
-                    >
-                      <Icone aria-hidden="true" className="size-4" />
-                    </button>
-                  ))}
-                </div>
-                <p className="text-xs leading-relaxed tracking-[0.01em] text-neutral-500">
-                  Vale pra camada escolhida, contando a caixa já girada.
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className={LABEL}>Distribuir</p>
-                <div className="grid grid-cols-2 gap-1">
-                  <button
-                    type="button"
-                    disabled={layers.length < 3}
-                    onClick={() => distribuir("x")}
-                    className="h-11 rounded-md border border-neutral-200 text-sm text-neutral-700 disabled:opacity-40"
-                  >
-                    <AlignHorizontalSpaceAround
-                      aria-hidden="true"
-                      className="mr-1 inline size-4"
-                    />
-                    Na horizontal
-                  </button>
-                  <button
-                    type="button"
-                    disabled={layers.length < 3}
-                    onClick={() => distribuir("y")}
-                    className="h-11 rounded-md border border-neutral-200 text-sm text-neutral-700 disabled:opacity-40"
-                  >
-                    <AlignVerticalSpaceAround
-                      aria-hidden="true"
-                      className="mr-1 inline size-4"
-                    />
-                    Na vertical
-                  </button>
-                </div>
-                <p className="text-xs leading-relaxed tracking-[0.01em] text-neutral-500">
-                  Espaça todas as camadas por igual, mantendo as das pontas no
-                  lugar. Precisa de três ou mais.
-                </p>
-              </div>
+              {larga ? null : controlesDeAlinhar}
             </div>
 
             <div
@@ -2937,356 +3819,11 @@ export function LetteringStudio() {
                 </Button>
               ) : null}
 
-              {selected ? (
+              {larga ? null : selected ? (
                 <div className="space-y-3">
-                  {aba === "texto" ? (
-                    <>
-                      <div className="space-y-1.5">
-                        <label className={LABEL} htmlFor="lettering-text">
-                          {selected.kind === "emoji" ? "Emoji" : "Texto"}
-                        </label>
-                        <textarea
-                          id="lettering-text"
-                          value={selected.text}
-                          onChange={(e) => patch({ text: e.target.value })}
-                          rows={selected.kind === "emoji" ? 1 : 3}
-                          className={INPUT}
-                        />
-                        {selected.kind === "emoji" ? (
-                          <div className="flex flex-wrap gap-1">
-                            {EMOJI_RAPIDOS.map((emoji) => (
-                              <button
-                                key={emoji}
-                                type="button"
-                                onClick={() => patch({ text: emoji })}
-                                className="rounded border border-neutral-200 px-3 py-2 text-lg hover:bg-neutral-50"
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      {selected.kind === "text" ? (
-                        <div className="space-y-1.5">
-                          <label className={LABEL} htmlFor="lettering-font">
-                            Fonte
-                          </label>
-                          <select
-                            id="lettering-font"
-                            value={grupoAtual?.label ?? ""}
-                            onChange={(e) => {
-                              const grupo = catalogo.find(
-                                (g) => g.label === e.target.value,
-                              );
-                              if (!grupo) return;
-                              // Mantém o peso atual quando a fonte nova tem
-                              // esse peso: trocar de família não é trocar de
-                              // peso.
-                              const opcao =
-                                grupo.opcoes.find(
-                                  (o) => o.weight === pesoAtual,
-                                ) ??
-                                grupo.opcoes.find(
-                                  (o) => o.weight === "Regular",
-                                ) ??
-                                grupo.opcoes[0];
-                              void aplicarFonte(opcao);
-                            }}
-                            className={INPUT}
-                          >
-                            {!grupoAtual ? <option value="">—</option> : null}
-                            {agrupadoPorCategoria(catalogo).map(
-                              ([categoria, grupos]) => (
-                                <optgroup
-                                  key={categoria}
-                                  label={categoria || "sem categoria"}
-                                >
-                                  {grupos.map((grupo) => (
-                                    <option
-                                      key={grupo.label}
-                                      value={grupo.label}
-                                    >
-                                      {grupo.label}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              ),
-                            )}
-                          </select>
-                          {grupoAtual && grupoAtual.opcoes.length > 1 ? (
-                            <>
-                              <label
-                                className={LABEL}
-                                htmlFor="lettering-font-weight"
-                              >
-                                Peso
-                              </label>
-                              <select
-                                id="lettering-font-weight"
-                                value={pesoAtual}
-                                onChange={(e) => {
-                                  const opcao = grupoAtual.opcoes.find(
-                                    (o) => o.weight === e.target.value,
-                                  );
-                                  if (opcao) void aplicarFonte(opcao);
-                                }}
-                                className={INPUT}
-                              >
-                                {grupoAtual.opcoes.map((o) => (
-                                  <option key={o.family} value={o.weight}>
-                                    {o.weight || "Regular"}
-                                  </option>
-                                ))}
-                              </select>
-                            </>
-                          ) : null}
-                          <label className="inline-flex cursor-pointer items-center gap-2 py-2 text-sm text-neutral-600">
-                            <Upload aria-hidden="true" className="size-4" />
-                            Carregar fonte do cliente
-                            <input
-                              type="file"
-                              accept="font/*,.ttf,.otf,.ttc,.woff,.woff2,.TTF,.OTF"
-                              className="sr-only"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) void loadFont(file);
-                                e.target.value = "";
-                              }}
-                            />
-                          </label>
-                          {fontError ? (
-                            <p role="alert" className="text-sm text-red-600">
-                              {fontError}
-                            </p>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </>
-                  ) : null}
-
-                  {aba === "estilo" ? (
-                    <div className="grid grid-cols-2 gap-3">
-                      <CampoNumero
-                        id="lettering-size"
-                        rotulo="Tamanho"
-                        valor={selected.size}
-                        min={8}
-                        max={900}
-                        onChange={(size) => patch({ size }, "campo:size")}
-                        onFim={fecharPasso}
-                      />
-                      <CampoNumero
-                        id="lettering-rotation"
-                        rotulo="Girar"
-                        valor={selected.rotation}
-                        min={-180}
-                        max={180}
-                        onChange={(rotation) =>
-                          patch({ rotation }, "campo:rotation")
-                        }
-                        onFim={fecharPasso}
-                      />
-                      <div className="space-y-1.5">
-                        <label className={LABEL} htmlFor="lettering-color">
-                          Cor
-                        </label>
-                        <input
-                          id="lettering-color"
-                          type="color"
-                          value={selected.color}
-                          onChange={(e) => patch({ color: e.target.value })}
-                          className="h-11 w-full rounded-md border border-neutral-200 bg-white p-1"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className={LABEL} htmlFor="lettering-align">
-                          Alinhamento
-                        </label>
-                        <select
-                          id="lettering-align"
-                          value={selected.align}
-                          onChange={(e) =>
-                            patch({ align: e.target.value as Layer["align"] })
-                          }
-                          className={INPUT}
-                        >
-                          <option value="left">Esquerda</option>
-                          <option value="center">Centro</option>
-                          <option value="right">Direita</option>
-                        </select>
-                      </div>
-                      <CampoNumero
-                        id="lettering-line-height"
-                        rotulo="Entrelinha"
-                        valor={selected.lineHeight}
-                        min={0.5}
-                        max={3}
-                        passo={0.05}
-                        onChange={(lineHeight) =>
-                          patch({ lineHeight }, "campo:lineHeight")
-                        }
-                        onFim={fecharPasso}
-                      />
-                      <CampoNumero
-                        id="lettering-tracking"
-                        rotulo="Espaçamento"
-                        valor={selected.tracking}
-                        onChange={(tracking) =>
-                          patch({ tracking }, "campo:tracking")
-                        }
-                        onFim={fecharPasso}
-                      />
-                    </div>
-                  ) : null}
-
-                  {aba === "efeitos" ? (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <CampoNumero
-                          id="lettering-stroke"
-                          rotulo="Contorno"
-                          valor={selected.stroke}
-                          min={0}
-                          max={60}
-                          onChange={(stroke) =>
-                            patch({ stroke }, "campo:stroke")
-                          }
-                          onFim={fecharPasso}
-                        />
-                        <div className="space-y-1.5">
-                          <label
-                            className={LABEL}
-                            htmlFor="lettering-stroke-color"
-                          >
-                            Cor do contorno
-                          </label>
-                          <input
-                            id="lettering-stroke-color"
-                            type="color"
-                            value={selected.strokeColor}
-                            onChange={(e) =>
-                              patch({ strokeColor: e.target.value })
-                            }
-                            disabled={selected.stroke === 0}
-                            className="h-11 w-full rounded-md border border-neutral-200 bg-white p-1 disabled:opacity-50"
-                          />
-                        </div>
-                      </div>
-
-                      <label className="flex cursor-pointer items-center gap-2 py-1 text-sm font-medium text-neutral-700">
-                        <input
-                          type="checkbox"
-                          checked={selected.shadow}
-                          onChange={(e) => patch({ shadow: e.target.checked })}
-                          className="size-5 accent-neutral-900"
-                        />
-                        Sombra projetada
-                      </label>
-                      {selected.shadow ? (
-                        <div className="grid grid-cols-2 gap-3">
-                          <CampoNumero
-                            id="lettering-shadow-blur"
-                            rotulo="Desfoque"
-                            valor={selected.shadowBlur}
-                            min={0}
-                            onChange={(shadowBlur) =>
-                              patch({ shadowBlur }, "campo:shadowBlur")
-                            }
-                            onFim={fecharPasso}
-                          />
-                          <div className="space-y-1.5">
-                            <label
-                              className={LABEL}
-                              htmlFor="lettering-shadow-color"
-                            >
-                              Cor da sombra
-                            </label>
-                            <input
-                              id="lettering-shadow-color"
-                              type="color"
-                              value={selected.shadowColor}
-                              onChange={(e) =>
-                                patch({ shadowColor: e.target.value })
-                              }
-                              className="h-11 w-full rounded-md border border-neutral-200 bg-white p-1"
-                            />
-                          </div>
-                          <CampoNumero
-                            id="lettering-shadow-x"
-                            rotulo="Deslocar X"
-                            valor={selected.shadowX}
-                            onChange={(shadowX) =>
-                              patch({ shadowX }, "campo:shadowX")
-                            }
-                            onFim={fecharPasso}
-                          />
-                          <CampoNumero
-                            id="lettering-shadow-y"
-                            rotulo="Deslocar Y"
-                            valor={selected.shadowY}
-                            onChange={(shadowY) =>
-                              patch({ shadowY }, "campo:shadowY")
-                            }
-                            onFim={fecharPasso}
-                          />
-                        </div>
-                      ) : null}
-
-                      <label className="flex cursor-pointer items-center gap-2 py-1 text-sm font-medium text-neutral-700">
-                        <input
-                          type="checkbox"
-                          checked={selected.box}
-                          onChange={(e) => patch({ box: e.target.checked })}
-                          className="size-5 accent-neutral-900"
-                        />
-                        Fundo atrás do texto
-                      </label>
-                      {selected.box ? (
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1.5">
-                            <label
-                              className={LABEL}
-                              htmlFor="lettering-box-color"
-                            >
-                              Cor do fundo
-                            </label>
-                            <input
-                              id="lettering-box-color"
-                              type="color"
-                              value={selected.boxColor}
-                              onChange={(e) =>
-                                patch({ boxColor: e.target.value })
-                              }
-                              className="h-11 w-full rounded-md border border-neutral-200 bg-white p-1"
-                            />
-                          </div>
-                          <CampoNumero
-                            id="lettering-box-radius"
-                            rotulo="Cantos"
-                            valor={selected.boxRadius}
-                            min={0}
-                            onChange={(boxRadius) =>
-                              patch({ boxRadius }, "campo:boxRadius")
-                            }
-                            onFim={fecharPasso}
-                          />
-                          <div className="col-span-2">
-                            <CampoNumero
-                              id="lettering-box-padding"
-                              rotulo="Respiro"
-                              valor={selected.boxPadding}
-                              onChange={(boxPadding) =>
-                                patch({ boxPadding }, "campo:boxPadding")
-                              }
-                              onFim={fecharPasso}
-                            />
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
+                  {aba === "texto" ? camposTexto() : null}
+                  {aba === "estilo" ? camposEstilo() : null}
+                  {aba === "efeitos" ? camposEfeitos() : null}
                 </div>
               ) : (
                 <p className="p-1 text-sm text-neutral-500">
@@ -3328,6 +3865,17 @@ export function LetteringStudio() {
                 <Download aria-hidden="true" data-icon="inline-start" />
                 Exportar
               </Button>
+              {telas.length > 1 ? (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="w-full"
+                  onClick={exportarTelas}
+                >
+                  <Download aria-hidden="true" data-icon="inline-start" />
+                  Exportar as {telas.length} telas
+                </Button>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -3336,7 +3884,7 @@ export function LetteringStudio() {
           aria-label="Ferramentas"
           // Pílula sólida com sombra difusa, no espírito da dock do iOS 26: um
           // painel flutuante de cantos bem arredondados, separado das bordas.
-          className="pointer-events-auto flex w-full max-w-md justify-between gap-0 rounded-[28px] border border-neutral-200 bg-white p-1.5 shadow-xl"
+          className="pointer-events-auto flex w-full max-w-md justify-between gap-0 rounded-[28px] border border-neutral-200 bg-white p-1.5 shadow-xl lg:w-auto lg:gap-1"
         >
           {(
             [
@@ -3349,15 +3897,28 @@ export function LetteringStudio() {
               ["biblioteca", "Biblioteca", BookMarked],
               ["exportar", "Exportar", Download],
             ] as const
-          ).map(([id, rotulo, Icone]) => (
+          )
+            // No computador o resto mora nas colunas laterais.
+            .filter(
+              ([id]) =>
+                !larga || ["texto", "emoji", "biblioteca"].includes(id),
+            )
+            .map(([id, rotulo, Icone]) => (
             <button
               key={id}
               type="button"
               onClick={(e) => {
+                // No computador "Texto" é ferramenta, como o T do Figma: cria
+                // a camada; as propriedades aparecem na coluna da direita.
+                if (larga && id === "texto") {
+                  adicionar(novaCamada({ text: "Texto" }));
+                  return;
+                }
+                setAjustes(false);
                 const r = e.currentTarget.getBoundingClientRect();
                 const painel = document.getElementById("lettering-painel");
-                const esquerda = painel?.getBoundingClientRect().left ?? 0;
-                setOrigemDoPainel(r.left + r.width / 2 - esquerda);
+                const caixa = painel?.getBoundingClientRect();
+                setOrigemDoPainel(r.left + r.width / 2 - (caixa?.left ?? 0));
                 const proxima = dock === id ? null : id;
                 setFechando(proxima === null ? dock : null);
                 setDock(proxima);
@@ -3369,6 +3930,7 @@ export function LetteringStudio() {
               // O raio do item é concêntrico com o da dock: o interno é o
               // externo menos o respiro, senão os dois cantos brigam.
               aria-label={rotulo}
+              title={rotulo}
               // O raio do item é concêntrico com o da dock: o interno é o
               // externo menos o respiro, senão os dois cantos brigam.
               //
@@ -3383,10 +3945,12 @@ export function LetteringStudio() {
                 dock === id
                   ? "shrink-0 bg-neutral-900 px-3 text-white"
                   : "flex-1 justify-center px-2 text-neutral-600 sm:px-3"
-              }`}
+              } lg:size-11 lg:flex-none lg:justify-center lg:p-0`}
             >
               <Icone aria-hidden="true" className="size-5 shrink-0" />
-              {dock === id ? <span className="whitespace-nowrap">{rotulo}</span> : null}
+              {/* Na coluna do computador o rótulo alargaria a dock e o palco
+                  pularia ao abrir cada ferramenta: lá fica só o ícone. */}
+              {dock === id ? <span className="whitespace-nowrap lg:sr-only">{rotulo}</span> : null}
             </button>
           ))}
         </nav>
@@ -3620,7 +4184,7 @@ function CampoNumero({
             andar(-1);
             onFim();
           }}
-          className={`${BOTAO} touch-none`}
+          className={`${BOTAO} touch-none lg:hidden`}
         >
           <Minus aria-hidden="true" className="size-4" />
         </button>
@@ -3644,7 +4208,7 @@ function CampoNumero({
             setRascunho(null);
             onFim();
           }}
-          className={`${INPUT} min-w-0 flex-1 text-center`}
+          className={`${INPUT} min-w-0 flex-1 text-center lg:text-left`}
         />
         <button
           type="button"
@@ -3671,7 +4235,7 @@ function CampoNumero({
             andar(1);
             onFim();
           }}
-          className={`${BOTAO} touch-none`}
+          className={`${BOTAO} touch-none lg:hidden`}
         >
           <Plus aria-hidden="true" className="size-4" />
         </button>
@@ -3766,5 +4330,29 @@ function LinhaDeCamada({
         </button>
       </div>
     </li>
+  );
+}
+
+/** Seção recolhível da coluna da direita. `<details>` nativo: abre e fecha com teclado sem código. */
+function Secao({
+  titulo,
+  id,
+  children,
+}: {
+  titulo: string;
+  id?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <details open id={id} className="group border-b border-neutral-200 last:border-b-0">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-xs font-semibold text-neutral-800 select-none [&::-webkit-details-marker]:hidden">
+        {titulo}
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 text-neutral-400 transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <div className="px-3 pb-3">{children}</div>
+    </details>
   );
 }
