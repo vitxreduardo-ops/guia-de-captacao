@@ -1,10 +1,62 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import type { Layer } from "@/lib/lettering";
 
+/**
+ * Tamanhos de tela, em unidades do palco. O 1x1 é o palco de sempre (1440), e
+ * os outros mantêm 1440 no lado menor: as peças antigas abrem sem mudar nada e
+ * o arquivo exportado sai na mesma qualidade em qualquer formato.
+ */
+export const FORMATOS = {
+  "1x1": { rotulo: "1x1", width: 1440, height: 1440 },
+  "4x5": { rotulo: "4x5", width: 1440, height: 1800 },
+  "3x4": { rotulo: "3x4", width: 1440, height: 1920 },
+  "4x3": { rotulo: "4x3", width: 1920, height: 1440 },
+  "16x9": { rotulo: "16x9", width: 2560, height: 1440 },
+  story: { rotulo: "Story", width: 1440, height: 2560 },
+} as const;
+export type Formato = keyof typeof FORMATOS;
+export const ehFormato = (f: unknown): f is Formato =>
+  typeof f === "string" && f in FORMATOS;
+
+/** Uma tela do projeto: um slide do carrossel, um post, um story. */
+export type Tela = { id: string; formato: Formato; layers: Layer[] };
+
+/**
+ * `layers` são as camadas da tela aberta. As das outras telas moram em
+ * `telas`; a entrada da tela aberta ali fica velha até alguém trocar de tela
+ * ou guardar, e quem precisa do projeto inteiro usa `telasCompletas`. Assim
+ * todas as ações de camada continuam mexendo só em `layers`, como sempre.
+ */
 export type EditorState = {
   layers: Layer[];
   selectedId: string | null;
+  telas: Tela[];
+  atual: number;
 };
+
+export function telasCompletas(state: EditorState): Tela[] {
+  return state.telas.map((t, i) =>
+    i === state.atual ? { ...t, layers: state.layers } : t,
+  );
+}
+
+export function estadoDeUmaTela(
+  layers: Layer[],
+  selectedId: string | null,
+  formato: Formato = "1x1",
+): EditorState {
+  return {
+    layers,
+    selectedId,
+    telas: [{ id: `tela-${Date.now().toString(36)}`, formato, layers }],
+    atual: 0,
+  };
+}
+
+/** Abre a tela `i` de uma lista já completa. */
+function abrir(state: EditorState, telas: Tela[], i: number): EditorState {
+  return { ...state, telas, atual: i, layers: telas[i].layers, selectedId: null };
+}
 
 /**
  * Ações do editor.
@@ -21,12 +73,18 @@ export type Action =
   | { type: "remover"; id: string }
   | { type: "duplicar"; id: string; novoId: string; desloca: number }
   | { type: "reordenar"; de: number; para: number }
-  | { type: "trocarTudo"; state: EditorState };
+  | { type: "trocarTudo"; state: EditorState }
+  | { type: "irParaTela"; indice: number }
+  | { type: "novaTela"; id: string; duplicar: boolean }
+  | { type: "removerTela"; indice: number }
+  | { type: "moverTela"; de: number; para: number }
+  | { type: "formatoDaTela"; formato: Formato };
 
 export function reduce(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case "adicionar":
       return {
+        ...state,
         layers: [...state.layers, action.layer],
         // Camada nova já entra escolhida: é o que a pessoa vai querer editar.
         selectedId: action.layer.id,
@@ -61,12 +119,13 @@ export function reduce(state: EditorState, action: Action): EditorState {
       const i = state.layers.indexOf(original);
       const layers = [...state.layers];
       layers.splice(i + 1, 0, copia);
-      return { layers, selectedId: copia.id };
+      return { ...state, layers, selectedId: copia.id };
     }
 
     case "remover": {
       const layers = state.layers.filter((l) => l.id !== action.id);
       return {
+        ...state,
         layers,
         selectedId:
           state.selectedId === action.id
@@ -86,6 +145,66 @@ export function reduce(state: EditorState, action: Action): EditorState {
 
     case "trocarTudo":
       return action.state;
+
+    case "irParaTela":
+      if (action.indice === state.atual || !state.telas[action.indice]) {
+        return state;
+      }
+      return abrir(state, telasCompletas(state), action.indice);
+
+    case "novaTela": {
+      const telas = telasCompletas(state);
+      const base = telas[state.atual];
+      // Duplicar é o caso do carrossel: o próximo slide quase sempre repete
+      // a estrutura do anterior. Ids novos, senão duas telas dividem camada.
+      const nova: Tela = {
+        id: action.id,
+        formato: base.formato,
+        layers: action.duplicar
+          ? base.layers.map((l) => ({ ...l, id: `${l.id}-${action.id}` }))
+          : [],
+      };
+      telas.splice(state.atual + 1, 0, nova);
+      return abrir(state, telas, state.atual + 1);
+    }
+
+    case "removerTela": {
+      if (state.telas.length < 2 || !state.telas[action.indice]) return state;
+      const telas = telasCompletas(state).filter((_, i) => i !== action.indice);
+      if (action.indice > state.atual) return { ...state, telas };
+      const i =
+        action.indice < state.atual
+          ? state.atual - 1
+          : Math.min(action.indice, telas.length - 1);
+      return action.indice < state.atual
+        ? { ...state, telas, atual: i }
+        : abrir(state, telas, i);
+    }
+
+    case "moverTela": {
+      if (action.de === action.para) return state;
+      const aberta = state.telas[state.atual].id;
+      const telas = arrayMove(telasCompletas(state), action.de, action.para);
+      return { ...state, telas, atual: telas.findIndex((t) => t.id === aberta) };
+    }
+
+    case "formatoDaTela": {
+      const tela = state.telas[state.atual];
+      if (tela.formato === action.formato) return state;
+      const de = FORMATOS[tela.formato];
+      const para = FORMATOS[action.formato];
+      // As camadas guardam a posição relativa: o que estava no centro continua
+      // no centro, o que estava no canto continua no canto.
+      const layers = state.layers.map((l) => ({
+        ...l,
+        x: (l.x / de.width) * para.width,
+        y: (l.y / de.height) * para.height,
+      }));
+      const telas = state.telas.map((t, i) =>
+        i === state.atual ? { ...t, formato: action.formato, layers } : t,
+      );
+      return { ...state, telas, layers };
+    }
   }
 }
 
