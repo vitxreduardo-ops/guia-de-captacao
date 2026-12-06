@@ -26,7 +26,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type AdminGroup = "Criação" | "Clientes" | "Rotina" | "Sistema";
+export type AdminGroup = "Criação" | "Clientes" | "Ferramentas" | "Sistema";
 
 export type AdminAction = {
   href: string;
@@ -145,19 +145,29 @@ const ACTIONS: AdminAction[] = [
     group: "Clientes",
   },
   { href: "/admin/radar", label: "Radar", icon: Radar, group: "Clientes" },
-  { href: "/admin/backlog", label: "Backlog", icon: Kanban, group: "Rotina" },
+  {
+    href: "/admin/backlog",
+    label: "Backlog",
+    icon: Kanban,
+    group: "Ferramentas",
+  },
   {
     href: "/admin/agenda",
     label: "Agenda",
     icon: CalendarClock,
-    group: "Rotina",
+    group: "Ferramentas",
   },
-  { href: "/admin/links", label: "Links curtos", icon: Link2, group: "Rotina" },
+  {
+    href: "/admin/links",
+    label: "Links curtos",
+    icon: Link2,
+    group: "Ferramentas",
+  },
   {
     href: "/admin/armazenamento",
     label: "Armazenamento",
     icon: HardDrive,
-    group: "Rotina",
+    group: "Ferramentas",
   },
 ];
 
