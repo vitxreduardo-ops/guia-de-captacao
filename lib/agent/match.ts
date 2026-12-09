@@ -10,6 +10,14 @@ export function normalizeName(text: string): string {
     .trim();
 }
 
+/** Palavras de ligação que a pessoa digita e o cadastro nem sempre tem ("Trigo e Mel" x "Trigo & Mel"). */
+const LINK_WORDS = new Set(["e", "de", "da", "do", "das", "dos"]);
+
+/** Nome completo igual ao digitado (sem acento, caixa ou pontuação). */
+export function isExactName(name: string, query: string): boolean {
+  return normalizeName(name) === normalizeName(query);
+}
+
 export type MatchResult<T> =
   | { kind: "one"; item: T }
   | { kind: "many"; items: T[] }
@@ -40,7 +48,8 @@ export function matchByName<T>(
   const exact = pick(items.filter((i) => names(i).some((n) => normalizeName(n) === q)));
   if (exact) return exact;
 
-  const words = q.split(" ");
+  const words = q.split(" ").filter((w) => !LINK_WORDS.has(w));
+  if (!words.length) return { kind: "none" };
   const prefix = pick(
     items.filter((i) =>
       names(i).some((n) => {

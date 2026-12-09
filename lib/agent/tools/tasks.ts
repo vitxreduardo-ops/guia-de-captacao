@@ -10,8 +10,9 @@ import {
 import { notifyUser } from "@/lib/notifications";
 import { syncBacklogCardToCalendar } from "@/lib/googleCalendar";
 import { BACKLOG_BOARDS, type BacklogBoardKind } from "@/lib/backlogTypes";
+import { formatBRL, parseBRLToCents } from "@/lib/billingTypes";
 import { formatProtocol, parseProtocol } from "@/lib/protocol";
-import { matchByName, normalizeName } from "@/lib/agent/match";
+import { isExactName, matchByName, normalizeName } from "@/lib/agent/match";
 import {
   PermissionError,
   assertBoard,
@@ -83,7 +84,12 @@ async function loadContext(actor: TelegramActor) {
 }
 
 /** Acha o cliente pelo nome ou código, dentro do acesso de quem pede. */
-export async function resolveClient(actor: TelegramActor, query: string) {
+/**
+ * `confirmPartial`: quem grava (criar OS) não aposta num nome aproximado.
+ * "Trigo e mel" acha "Padaria Trigo & Mel", mas o agente confirma com a pessoa
+ * e chama de novo com o nome completo.
+ */
+export async function resolveClient(actor: TelegramActor, query: string, confirmPartial = false) {
   const { data, error } = await getSupabaseServerClient()
     .from("gallery_clients")
     .select("id, name, client_code")
@@ -99,6 +105,11 @@ export async function resolveClient(actor: TelegramActor, query: string) {
   if (found.kind === "many") {
     throw new ToolInputError(
       `"${query}" bate com mais de um cliente: ${found.items.map((c) => c.name).join(", ")}. Pergunte qual.`
+    );
+  }
+  if (confirmPartial && found.item.client_code !== query.trim() && !isExactName(found.item.name, query)) {
+    throw new ToolInputError(
+      `Achei "${found.item.name}" para "${query}". Pergunte à pessoa se é esse cliente; se for, chame de novo com o nome completo "${found.item.name}".`
     );
   }
   return found.item;
@@ -240,7 +251,45 @@ type CreateTaskParams = {
   client_name: string | null;
   post_date: string | null;
   assignee_ids: string[];
+  contract_type: "mensal" | "freela" | null;
+  unit_price_cents: number | null;
 };
+
+/**
+ * Entrega de cliente é incluída no mensal (sem valor) ou avulsa (freela, com
+ * valor). A mensagem do erro é a pergunta que o agente repassa à pessoa.
+ */
+export function resolveContract(
+  board: BacklogBoardKind,
+  contract: string | null,
+  price: unknown
+): { contract_type: "mensal" | "freela" | null; unit_price_cents: number | null } {
+  if (board !== "entregas") {
+    if (contract || (price !== null && price !== undefined && price !== "")) {
+      throw new ToolInputError("O Backlog da Tatu não tem contrato nem valor.");
+    }
+    return { contract_type: null, unit_price_cents: null };
+  }
+  if (contract !== "mensal" && contract !== "freela") {
+    throw new ToolInputError("Falta o contrato. Pergunte: incluso no mensal ou vai ter custo?");
+  }
+  const hasPrice = price !== null && price !== undefined && price !== "";
+  if (contract === "mensal") {
+    if (hasPrice) throw new ToolInputError("Incluso no mensal não leva valor. Pergunte se é mensal ou se tem custo.");
+    return { contract_type: "mensal", unit_price_cents: null };
+  }
+  const cents = typeof price === "number" ? Math.round(price * 100) : parseBRLToCents(price);
+  if (!hasPrice || !(cents > 0)) throw new ToolInputError("Entrega com custo precisa do valor. Pergunte quanto é.");
+  return { contract_type: "freela", unit_price_cents: cents };
+}
+
+/** Entrega de cliente sem data não aparece no quadro nem no calendário. */
+export function resolveDeadline(board: BacklogBoardKind, deadline: string | null): string | null {
+  if (board === "entregas" && !deadline) {
+    throw new ToolInputError("Falta a data da entrega. Pergunte a data (ou use a que a pessoa já disse na conversa).");
+  }
+  return deadline;
+}
 
 export const createTask: WriteTool<CreateTaskParams> = {
   kind: "write",
@@ -258,10 +307,16 @@ export const createTask: WriteTool<CreateTaskParams> = {
       title: { type: "string", description: "O que fazer, curto. Ex.: 'Editar vídeo institucional'." },
       client: { type: ["string", "null"], description: "Nome ou código do cliente (obrigatório em entregas)." },
       description: { type: ["string", "null"] },
-      deadline: { type: ["string", "null"], description: "Prazo (data da entrega) AAAA-MM-DD." },
+      deadline: { type: ["string", "null"], description: "Data da entrega AAAA-MM-DD. Use a data que a pessoa disse na conversa; obrigatória em entregas." },
       assignee: { type: ["string", "null"], description: "Usuário ou nome de quem fica responsável." },
+      contract: {
+        type: ["string", "null"],
+        enum: ["mensal", "freela", null],
+        description: "Só em entregas: 'mensal' = incluso no pacote mensal (sem valor); 'freela' = com custo.",
+      },
+      price: { type: ["string", "number", "null"], description: "Valor em reais; só quando contract = freela." },
     },
-    required: ["board", "title", "client", "description", "deadline", "assignee"],
+    required: ["board", "title", "client", "description", "deadline", "assignee", "contract", "price"],
     additionalProperties: false,
   },
 
@@ -270,7 +325,7 @@ export const createTask: WriteTool<CreateTaskParams> = {
     assertBoard(actor, board);
     const title = reqString(args, "title", 200);
     const description = optString(args, "description", 2000) ?? "";
-    const deadline = optDate(args, "deadline");
+    const deadline = resolveDeadline(board, optDate(args, "deadline"));
     const clientQuery = optString(args, "client", 100);
     const assigneeQuery = optString(args, "assignee", 100);
 
@@ -278,7 +333,8 @@ export const createTask: WriteTool<CreateTaskParams> = {
     if (board === "instagram" && clientQuery) {
       throw new ToolInputError("O Backlog é só do Instagram da Tatu; trabalho de cliente vai em 'entregas'.");
     }
-    const client = clientQuery ? await resolveClient(actor, clientQuery) : null;
+    const { contract_type, unit_price_cents } = resolveContract(board, optString(args, "contract", 10), args.price);
+    const client = clientQuery ? await resolveClient(actor, clientQuery, true) : null;
 
     const ctx = await loadContext(actor);
     const column = ctx.columns.filter((c) => c.board === board).sort((a, b) => a.position - b.position)[0];
@@ -301,6 +357,9 @@ export const createTask: WriteTool<CreateTaskParams> = {
       description ? `Descrição: ${description.slice(0, 300)}` : null,
       `Responsável: ${assignee?.username ?? "ninguém"}`,
       `Prazo: ${brDate(deadline) ?? "sem prazo"}`,
+      board === "entregas"
+        ? `Contrato: ${contract_type === "mensal" ? "Incluso no mensal" : `Com custo — ${formatBRL(unit_price_cents ?? 0)}`}`
+        : null,
       `Etapa: ${column.name}`,
     ]
       .filter(Boolean)
@@ -317,6 +376,8 @@ export const createTask: WriteTool<CreateTaskParams> = {
         client_name: client?.name ?? null,
         post_date: deadline,
         assignee_ids: assignee ? [assignee.id] : [],
+        contract_type,
+        unit_price_cents,
       },
     };
   },
@@ -339,13 +400,16 @@ export const createTask: WriteTool<CreateTaskParams> = {
       client_id: params.client_id,
       post_date: params.post_date,
       assignee_ids: params.assignee_ids,
+      contract_type: params.contract_type,
+      unit_price_cents: params.unit_price_cents,
+      quantity: 1,
       format: "reel",
     });
     await createBacklogActivity({
       cardId: card.id,
       authorId: actor.userId,
       kind: "note",
-      message: "Criada pelo Tatu Agent (Telegram)",
+      message: "Criada pelo Tatu Agent",
     });
     await Promise.all(
       params.assignee_ids

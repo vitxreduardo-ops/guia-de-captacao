@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { replyTopic, runAgent, type CallModel, type ResponseItem } from "@/lib/agent/core";
-import { matchByName } from "@/lib/agent/match";
+import { isExactName, matchByName } from "@/lib/agent/match";
 import { ToolInputError, optDate, reqString } from "@/lib/agent/validate";
 import { canSeeClient, canUseBoard } from "@/lib/agent/permissions";
 import type { AgentTool } from "@/lib/agent/types";
@@ -128,6 +128,25 @@ describe("matchByName", () => {
   it("empate vira lista, meio de palavra não acha", () => {
     expect(m("dra")).toMatchObject({ kind: "many" });
     expect(m("oco")).toEqual({ kind: "none" });
+  });
+});
+
+describe("nome parcial de cliente", () => {
+  const padaria = [{ name: "Padaria Trigo & Mel", code: "0001" }, { name: "Clínica Sorriso", code: "0003" }];
+  const m = (q: string) => matchByName(padaria, q, (c) => [c.name], (c) => c.code);
+
+  it("'e', 'de' e '&' não atrapalham", () => {
+    expect(m("Trigo e mel")).toMatchObject({ kind: "one", item: { code: "0001" } });
+    expect(m("trigo & mel")).toMatchObject({ kind: "one", item: { code: "0001" } });
+    expect(m("clinica de sorriso")).toMatchObject({ kind: "one", item: { code: "0003" } });
+  });
+  it("só palavra de ligação não acha nada", () => {
+    expect(m("e")).toEqual({ kind: "none" });
+  });
+  it("isExactName separa nome completo de aproximado", () => {
+    expect(isExactName("Padaria Trigo & Mel", "padaria trigo e mel")).toBe(false);
+    expect(isExactName("Padaria Trigo & Mel", "Padaria Trigo & Mel")).toBe(true);
+    expect(isExactName("Clínica Sorriso", "clinica sorriso")).toBe(true);
   });
 });
 
