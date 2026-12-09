@@ -31,12 +31,15 @@ export async function listStorage(): Promise<{
       deviceKey: (r.device_key as string | null) ?? null,
       connected: r.connected as boolean,
       readAt: (r.read_at as string | null) ?? null,
+      nickname: (r.nickname as string | null) ?? null,
+      tags: (r.tags as string[] | null) ?? [],
     })),
     items: (items.data ?? []).map((r) => ({
       id: r.id as string,
       name: r.name as string,
       sizeGb: Number(r.size_gb),
       locationIds: (r.location_ids as string[]) ?? [],
+      folderCreatedAt: (r.folder_created_at as string | null) ?? null,
       subfolders: (r.subfolders as StorageItem["subfolders"]) ?? {},
     })),
   };
@@ -65,6 +68,14 @@ export async function updateLocationUsed(id: string, usedGb: number) {
   const { error } = await getSupabaseServerClient()
     .from("storage_locations")
     .update({ used_gb: usedGb })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function updateLocationLabel(id: string, nickname: string | null, tags: string[]) {
+  const { error } = await getSupabaseServerClient()
+    .from("storage_locations")
+    .update({ nickname, tags })
     .eq("id", id);
   if (error) throw error;
 }
@@ -140,6 +151,7 @@ export async function applyReading(volumes: ReadVolume[]) {
         creates.map((c) => ({
           name: c.name,
           size_gb: c.sizeGb,
+          folder_created_at: c.folderCreatedAt,
           location_ids: c.locationIds,
           subfolders: c.subfolders,
         }))
@@ -149,7 +161,7 @@ export async function applyReading(volumes: ReadVolume[]) {
     for (const u of updates) {
       const { error } = await db
         .from("storage_items")
-        .update({ size_gb: u.sizeGb, location_ids: u.locationIds, subfolders: u.subfolders })
+          .update({ size_gb: u.sizeGb, folder_created_at: u.folderCreatedAt, location_ids: u.locationIds, subfolders: u.subfolders })
         .eq("id", u.id);
       if (error) throw error;
     }

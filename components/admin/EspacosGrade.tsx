@@ -16,6 +16,9 @@ export interface EspacoCard {
   cor: string;
   papel: string;
   etiqueta: string;
+  /** Apelido do disco: aparece num balão ao lado do nome original. */
+  apelido: string | null;
+  tags: string[];
   pct: number;
   cheio: boolean;
   uso: string;
@@ -52,6 +55,23 @@ function Ponto({ conectado }: { conectado: boolean }) {
       <span className="sr-only">{conectado ? "Conectado" : "Desconectado"}</span>
     </>
   );
+}
+
+/** Balão com o apelido; o nome original continua como está. */
+function Apelido({ texto }: { texto: string }) {
+  return (
+    <span className="inline-flex max-w-full items-center truncate rounded-full bg-neutral-900 px-2 py-0.5 text-xs font-medium text-white">
+      {texto}
+    </span>
+  );
+}
+
+function Tags({ tags }: { tags: string[] }) {
+  return tags.map((t) => (
+    <span key={t} className="rounded-full border border-neutral-200 px-2 py-0.5 text-xs text-neutral-600">
+      {t}
+    </span>
+  ));
 }
 
 function Barra({ pct, cheio, nome }: { pct: number; cheio: boolean; nome: string }) {
@@ -187,7 +207,9 @@ export function EspacosGrade({ espacos }: { espacos: EspacoCard[] }) {
                         {e.nome}
                       </motion.span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {e.apelido ? <Apelido texto={e.apelido} /> : null}
                         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${e.etiqueta}`}>{e.papel}</span>
+                        <Tags tags={e.tags} />
                         {e.cheio ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
                             <TriangleAlert aria-hidden="true" className="size-3" /> Quase cheio
@@ -246,6 +268,7 @@ function Painel({ espaco, geracao, fechar }: { espaco: EspacoCard; geracao: numb
             className="block font-semibold leading-snug text-neutral-900"
           >
             {espaco.nome}
+            {espaco.apelido ? <span className="ml-2 align-middle"><Apelido texto={espaco.apelido} /></span> : null}
           </motion.span>
           <span className="flex items-center gap-1.5 text-sm text-neutral-500">
             {espaco.conectado !== null ? <Ponto conectado={espaco.conectado} /> : null}

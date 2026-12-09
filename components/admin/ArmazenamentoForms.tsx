@@ -11,6 +11,7 @@ import {
   addLocationAction,
   deleteItemAction,
   deleteLocationAction,
+  updateLabelAction,
   updateUsedAction,
 } from "@/app/admin/armazenamento/actions";
 
@@ -118,6 +119,25 @@ export function MaterialForm({ locations }: { locations: StorageLocation[] }) {
 }
 
 /** Atualizar quanto está usado: um campo, Enter, pronto. */
+/** Apelido (balão ao lado do nome) e tags (ex.: Tatu, CreativeHome) do espaço. */
+export function IdentificarForm({ id, apelido, tags }: { id: string; apelido: string | null; tags: string[] }) {
+  const [pending, start] = useTransition();
+  return (
+    <form action={(f) => start(() => updateLabelAction(f))} className="mb-4 grid gap-3 border-b border-neutral-100 pb-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <input type="hidden" name="id" value={id} />
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium text-neutral-700">Apelido</span>
+        <input name="apelido" maxLength={40} defaultValue={apelido ?? ""} placeholder="Ex.: Vídeos Tatu" className={CAMPO} />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium text-neutral-700">Tags (separe por vírgula)</span>
+        <input name="tags" defaultValue={tags.join(", ")} placeholder="Tatu, CreativeHome" className={CAMPO} />
+      </label>
+      <button disabled={pending} className={BOTAO}>{pending ? "…" : "Salvar"}</button>
+    </form>
+  );
+}
+
 export function UsadoInline({ id, usedGb }: { id: string; usedGb: number }) {
   const tb = usedGb >= 1000;
   const [pending, start] = useTransition();

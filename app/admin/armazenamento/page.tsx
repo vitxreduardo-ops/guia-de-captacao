@@ -7,6 +7,7 @@ import {
   ApagarBotao,
   BuscaArmazenamento,
   CopiaSelect,
+  IdentificarForm,
   LocalForm,
   MaterialForm,
   SincronizarBotao,
@@ -43,6 +44,9 @@ const PAPEL: Record<StorageRole, { cor: string; etiqueta: string }> = {
 const CARTAO = "rounded-2xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(30,28,24,0.04)]";
 const FOCO =
   "focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 focus-visible:outline-none";
+
+const dataCurta = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "America/Sao_Paulo" }) : "";
 
 function lido(l: StorageLocation): string {
   if (!l.deviceKey) return "Cadastrado à mão";
@@ -104,7 +108,7 @@ function Material({
   const subs = i.subfolders[locId] ?? [];
   const maiorSub = subs[0]?.sizeGb || 1;
   const linha = (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)_5rem_6rem]">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)_4.5rem_5rem_6rem]">
       <span className="flex min-w-0 items-center gap-1 text-sm font-medium text-neutral-900">
         {subs.length ? (
           <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-neutral-400 transition-transform group-open/sub:rotate-90" />
@@ -116,6 +120,7 @@ function Material({
       <span className="order-last col-span-2 h-1.5 overflow-hidden rounded-full bg-neutral-100 sm:order-none sm:col-span-1">
         <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (i.sizeGb / maior) * 100)}%`, backgroundColor: cor }} />
       </span>
+      <span className="text-right text-sm text-neutral-500 tabular-nums" title="Pasta criada em">{dataCurta(i.folderCreatedAt)}</span>
       <span className="text-right text-sm text-neutral-600 tabular-nums">{formatGb(i.sizeGb)}</span>
       <span
         className={`justify-self-end rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -133,11 +138,12 @@ function Material({
         <summary className={`cursor-pointer list-none rounded-md [&::-webkit-details-marker]:hidden ${FOCO}`}>{linha}</summary>
         <ul className="mt-2 mb-1 ml-1.5 space-y-1.5 border-l border-neutral-200 pl-4">
           {subs.map((x) => (
-            <li key={x.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5rem]">
+            <li key={x.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_4.5rem_5rem]">
               <span className="truncate text-sm text-neutral-700">{x.name}</span>
               <span className="order-last col-span-2 h-1 overflow-hidden rounded-full bg-neutral-100 sm:order-none sm:col-span-1">
                 <span className="block h-full rounded-full opacity-60" style={{ width: `${Math.max(2, (x.sizeGb / maiorSub) * 100)}%`, backgroundColor: cor }} />
               </span>
+              <span className="text-right text-sm text-neutral-400 tabular-nums" title="Pasta criada em">{dataCurta(x.createdAt)}</span>
               <span className="text-right text-sm text-neutral-500 tabular-nums">{formatGb(x.sizeGb)}</span>
             </li>
           ))}
@@ -155,6 +161,7 @@ function EspacoCorpo({ l, items, copias }: { l: StorageLocation; items: StorageI
 
   return (
     <div>
+      <IdentificarForm id={l.id} apelido={l.nickname} tags={l.tags} />
       {aqui.length ? (
         <>
           <ul className="space-y-2.5">
@@ -197,6 +204,7 @@ function Disco({ l }: { l: StorageLocation }) {
     <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-xs text-neutral-700">
       <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: PAPEL[l.role].cor }} />
       {l.name}
+      {l.nickname ? <span className="rounded-full bg-neutral-900 px-1.5 text-[11px] font-medium text-white">{l.nickname}</span> : null}
       {l.deviceKey && !l.connected ? <span className="text-neutral-400">desconectado</span> : null}
     </span>
   );
@@ -224,7 +232,7 @@ function Resultados({ resultados, consulta }: { resultados: Resultado[]; consult
                 <p className="truncate text-base font-semibold text-neutral-900">{item.name}</p>
                 {!pastaBate ? <p className="text-sm text-neutral-500">tem subpasta com esse nome</p> : null}
               </div>
-              <span className="text-sm text-neutral-600 tabular-nums">{formatGb(item.sizeGb)}</span>
+              <span className="text-sm text-neutral-600 tabular-nums">{dataCurta(item.folderCreatedAt) ? `${dataCurta(item.folderCreatedAt)} · ` : ""}{formatGb(item.sizeGb)}</span>
               <div className="flex flex-wrap gap-1.5">
                 {locais.map((l) => <Disco key={l.id} l={l} />)}
               </div>
@@ -250,10 +258,10 @@ function Resultados({ resultados, consulta }: { resultados: Resultado[]; consult
 export default async function ArmazenamentoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ papel?: string; q?: string }>;
+  searchParams: Promise<{ papel?: string; q?: string; tag?: string }>;
 }) {
   await requireTeam("armazenamento");
-  const { papel, q } = await searchParams;
+  const { papel, q, tag } = await searchParams;
   const consulta = (q ?? "").slice(0, 80);
   const filtro = papel === "estudio" || papel === "backup" || papel === "entrega" ? normalizeStorageRole(papel) : null;
   const { locations, items } = await listStorage();
@@ -273,7 +281,15 @@ export default async function ArmazenamentoPage({
   // Conectados primeiro, depois os cadastrados à mão, por último os desconectados; dentro de cada grupo, a ordem de cadastro.
   const grupo = (l: StorageLocation) => (l.deviceKey ? (l.connected ? 0 : 2) : 1);
   const ordenados = [...locations].sort((a, b) => grupo(a) - grupo(b));
-  const visiveis = filtro ? ordenados.filter((l) => l.role === filtro) : ordenados;
+  const todasTags = [...new Set(locations.flatMap((l) => l.tags))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const tagAtiva = todasTags.includes(tag ?? "") ? (tag as string) : null;
+  const visiveis = ordenados.filter((l) => (!filtro || l.role === filtro) && (!tagAtiva || l.tags.includes(tagAtiva)));
+  const href = (p: string | null, t: string | null) => {
+    const qs = new URLSearchParams();
+    if (p) qs.set("papel", p);
+    if (t) qs.set("tag", t);
+    return qs.size ? `/admin/armazenamento?${qs}` : "/admin/armazenamento";
+  };
   const duplicados = acharDuplicados(items, locations);
   const discos = locations.filter((l) => l.deviceKey);
   const conectadosLista = discos.filter((l) => l.connected);
@@ -285,6 +301,8 @@ export default async function ArmazenamentoPage({
     cor: PAPEL[l.role].cor,
     papel: STORAGE_ROLE_LABELS[l.role],
     etiqueta: PAPEL[l.role].etiqueta,
+    apelido: l.nickname,
+    tags: l.tags,
     pct: usedPercent(l),
     cheio: isFull(l),
     uso: `${formatGb(l.usedGb)} de ${formatGb(l.capacityGb)}`,
@@ -516,7 +534,7 @@ export default async function ArmazenamentoPage({
             return (
               <Link
                 key={c.label}
-                href={c.id ? `/admin/armazenamento?papel=${c.id}` : "/admin/armazenamento"}
+                href={href(c.id, tagAtiva)}
                 aria-current={ativo ? "page" : undefined}
                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-transform active:scale-[0.97] pointer-coarse:min-h-11 ${FOCO} ${
                   ativo ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
@@ -528,6 +546,25 @@ export default async function ArmazenamentoPage({
             );
           })}
         </nav>
+        {todasTags.length ? (
+          <nav aria-label="Filtrar por tag" className="flex flex-wrap gap-2">
+            {todasTags.map((t) => {
+              const ativo = tagAtiva === t;
+              return (
+                <Link
+                  key={t}
+                  href={href(filtro, ativo ? null : t)}
+                  aria-current={ativo ? "page" : undefined}
+                  className={`inline-flex min-h-9 items-center rounded-full border px-3 text-sm transition-transform active:scale-[0.97] pointer-coarse:min-h-11 ${FOCO} ${
+                    ativo ? "border-neutral-900 bg-neutral-900 text-white" : "border-dashed border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                  }`}
+                >
+                  # {t}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
         {discos.length ? <SincronizarTodosBotao conectados={conectados} discos={discos.length} /> : null}
         </div>
       ) : null}
