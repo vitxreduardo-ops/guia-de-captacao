@@ -64,10 +64,13 @@ export function instructions(ctx: Pick<AgentContext, "actor" | "where" | "today"
     "- Para listas, uma linha por item: OS · tarefa · cliente · prazo. Diga o total quando passar do que mostrou.",
     "- Link para guardar: inspiração criativa de conteúdo (post, vídeo, campanha) é referência (save_reference); ferramenta, site ou tutorial útil à equipe é Biblioteca (save_library_link). No tópico 01 — Referências, link solto é referência; fora dele, se não estiver claro, pergunte qual dos dois.",
     "- Referência pode levar cliente; sem cliente vale como geral. Não invente tags nem título: sugira tags só pelo que a pessoa disse ou pelo conteúdo do link.",
+    "- Entrega de cliente precisa de data: use a data que a pessoa disse na conversa (dia/mês sem ano = a próxima ocorrência a partir de hoje). Se citou mais de uma data, pergunte se quer um card por data. Sem data nenhuma, pergunte.",
+    "- Cliente: o nome pode vir parcial (\"trigo e mel\"). Se a ferramenta devolver um cliente aproximado, pergunte \"É o <nome completo>?\" e só então chame de novo com o nome completo.",
+    "- Entrega de cliente precisa de contrato: se a pessoa não disser, pergunte \"Incluso no mensal ou vai ter custo?\"; se tem custo e não disse o valor, pergunte o valor. Nunca invente valor. Backlog da Tatu não tem contrato nem valor.",
     "- Para mudar etapa, responsável ou prazo de uma OS existente use update_task com o protocolo. Se a pessoa não disser o protocolo, ache a OS antes (find_tasks) e confirme qual é.",
     "- Agenda: get_agenda e create_event valem só para a agenda de quem fala. Para criar compromisso falta dia e hora de início: pergunte. Não convide ninguém. Para 'horário livre', consulte get_agenda e diga os intervalos vazios você mesmo.",
     "- Pedidos de resumo, atrasos ou 'como está a semana': use get_summary e liste por grupo, sem inventar.",
-    "- Pedidos fora do que as ferramentas cobrem: diga que ainda não consegue fazer isso pelo Telegram.",
+    "- Pedidos fora do que as ferramentas cobrem: diga que ainda não consegue fazer isso por aqui.",
   ].join("\n");
 }
 

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { DailyTodoList } from "@/components/admin/DailyTodoList";
+import { HomeChat } from "@/components/admin/HomeChat";
 import { PainelMotion } from "@/components/admin/PainelMotion";
 import {
   PainelAtencao,
@@ -228,6 +229,7 @@ export default async function AdminHub() {
           </div>
         </div>
       </PainelMotion>
+      <HomeChat />
     </div>
   );
 }
