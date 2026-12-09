@@ -8,9 +8,10 @@ import {
   deleteLocation,
   listStorage,
   setItemLocations,
+  updateLocationLabel,
   updateLocationUsed,
 } from "@/lib/armazenamento";
-import { normalizeStorageRole, parseGb } from "@/lib/storageTypes";
+import { normalizeStorageRole, parseGb, parseTags } from "@/lib/storageTypes";
 import { requireTeam } from "@/lib/session";
 
 const done = () => revalidatePath("/admin/armazenamento");
@@ -36,6 +37,13 @@ export async function updateUsedAction(formData: FormData) {
   await requireTeam("armazenamento");
   const unit = formData.get("unidade") === "TB" ? 1000 : 1;
   await updateLocationUsed(String(formData.get("id")), parseGb(formData.get("usado")) * unit);
+  done();
+}
+
+export async function updateLabelAction(formData: FormData) {
+  await requireTeam("armazenamento");
+  const nickname = String(formData.get("apelido") ?? "").trim().slice(0, 40) || null;
+  await updateLocationLabel(String(formData.get("id")), nickname, parseTags(formData.get("tags")));
   done();
 }
 
