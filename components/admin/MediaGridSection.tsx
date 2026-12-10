@@ -12,6 +12,7 @@ export function MediaGridSection({
   addAction,
   deleteAction,
   toggleSelectedAction,
+  video = false,
 }: {
   title: string;
   emptyLabel: string;
@@ -21,6 +22,8 @@ export function MediaGridSection({
   addAction: (formData: FormData) => void | Promise<void>;
   deleteAction: (formData: FormData) => void | Promise<void>;
   toggleSelectedAction: (id: string, selected: boolean) => void | Promise<void>;
+  /** Seção de vídeo: post /p/ do Instagram abre no player. */
+  video?: boolean;
 }) {
   return (
     <section className="rounded-lg border border-neutral-200 bg-white p-4">
@@ -29,7 +32,7 @@ export function MediaGridSection({
       {items.length > 0 ? (
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {(() => {
-            const { gallery, indexOf } = buildGallery(items, title);
+            const { gallery, indexOf } = buildGallery(items, title, video);
 
             return items.map((item) => {
             const showAsImage = isShowableAsImage(item);
