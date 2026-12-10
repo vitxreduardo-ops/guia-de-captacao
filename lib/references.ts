@@ -291,7 +291,11 @@ export async function fetchInstagramCarousel(url: string): Promise<string[]> {
  * Endereço do player embutido do site de origem, pra tocar o vídeo dentro do
  * guia. Null quando o link não é de vídeo conhecido.
  */
-export function embedUrlFor(url: string | null): string | null {
+/**
+ * `video`: o link veio de uma seção de vídeo, então post /p/ do Instagram
+ * também é tratado como vídeo (Reel compartilhado costuma vir como /p/).
+ */
+export function embedUrlFor(url: string | null, video = false): string | null {
   if (!url) return null;
 
   const youtubeId = youtubeVideoId(url);
@@ -301,11 +305,15 @@ export function embedUrlFor(url: string | null): string | null {
     const { hostname, pathname } = new URL(url);
     const host = hostname.toLowerCase().replace(/^www\./, "");
 
-    // ponytail: post /p/ do Instagram que é vídeo não é reconhecido — só
-    // /reel/ e /tv/. Detectar exigiria buscar o post na hora de salvar.
+    // Fora de seção de vídeo, /p/ fica como foto: não dá pra saber sem
+    // buscar o post.
     if (host.endsWith("instagram.com")) {
       const code = pathname.match(/^\/(?:[\w.]+\/)?(?:reels?|tv)\/([\w-]+)/)?.[1];
-      return code ? `https://www.instagram.com/reel/${code}/embed/` : null;
+      if (code) return `https://www.instagram.com/reel/${code}/embed/`;
+      const post = video
+        ? pathname.match(/^\/(?:[\w.]+\/)?p\/([\w-]+)/)?.[1]
+        : null;
+      return post ? `https://www.instagram.com/p/${post}/embed/` : null;
     }
     if (host === "vimeo.com") {
       const id = pathname.match(/^\/(\d+)/)?.[1];
@@ -343,7 +351,11 @@ export function isShowableAsImage(item: GalleryMediaItem) {
  * Galeria do lightbox de um painel: cada slide de carrossel vira uma imagem
  * navegável, e vídeo abre no player. `indexOf` diz onde cada item começa.
  */
-export function buildGallery(items: GalleryMediaItem[], fallbackAlt: string) {
+export function buildGallery(
+  items: GalleryMediaItem[],
+  fallbackAlt: string,
+  video = false
+) {
   const gallery: GalleryItem[] = [];
   const start = new Map<string, number>();
 
@@ -358,7 +370,7 @@ export function buildGallery(items: GalleryMediaItem[], fallbackAlt: string) {
         alt: item.caption || fallbackAlt,
         sourceUrl: item.source_url ?? (embedUrlFor(item.image_url) ? item.image_url : null),
         selected: item.selected,
-        embedUrl: i === 0 ? embedUrlFor(item.source_url ?? item.image_url) : null,
+        embedUrl: i === 0 ? embedUrlFor(item.source_url ?? item.image_url, video) : null,
         slideCount: slides.length,
       });
     });

@@ -23,9 +23,10 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 // post tira a pessoa do guia sem mostrar nada a mais.
 function clientGallery(
   items: MediaItem[] | VisualReference[],
-  fallbackAlt: string
+  fallbackAlt: string,
+  video = false
 ) {
-  const built = buildGallery(items, fallbackAlt);
+  const built = buildGallery(items, fallbackAlt, video);
   return {
     gallery: built.gallery.map((g) =>
       g.embedUrl ? g : { ...g, sourceUrl: null }
@@ -39,14 +40,16 @@ function PublicMediaSection({
   fallbackAlt,
   items,
   onToggleSelected,
+  video = false,
 }: {
+  video?: boolean;
   title: string;
   fallbackAlt: string;
   items: MediaItem[];
   onToggleSelected: (id: string, selected: boolean) => Promise<void>;
 }) {
   if (items.length === 0) return null;
-  const { gallery, indexOf } = clientGallery(items, fallbackAlt);
+  const { gallery, indexOf } = clientGallery(items, fallbackAlt, video);
 
   return (
     <section className="mb-10">
@@ -313,6 +316,7 @@ export default async function PublicGuidePage({
 
         <PublicMediaSection
           title="Referências de vídeo"
+          video
           fallbackAlt="Referência de vídeo"
           items={guide.video_reference_items}
           onToggleSelected={toggleVideoReferenceItemSelectedAction.bind(

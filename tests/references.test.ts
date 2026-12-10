@@ -137,3 +137,9 @@ it("Reel salvo sem capa abre no player", () => {
   expect(g.embedUrl).toBe("https://www.instagram.com/reel/ABC123/embed/");
   expect(g.sourceUrl).toBe(item.image_url);
 });
+
+it("post /p/ do Instagram vira player só em seção de vídeo", () => {
+  const url = "https://www.instagram.com/p/Dfp-K42oEgS/";
+  expect(embedUrlFor(url)).toBeNull();
+  expect(embedUrlFor(url, true)).toBe("https://www.instagram.com/p/Dfp-K42oEgS/embed/");
+});

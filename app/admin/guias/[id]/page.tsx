@@ -70,6 +70,7 @@ export default async function GuideEditPage({
         />
         <MediaGridSection
           title="Referências de vídeo"
+          video
           emptyLabel="Nenhuma referência de vídeo adicionada ainda."
           linkPlaceholder="Ou link (Instagram, YouTube, Vimeo...)"
           guideId={guide.id}
