@@ -331,7 +331,12 @@ interface GalleryMediaItem {
 }
 
 export function isShowableAsImage(item: GalleryMediaItem) {
-  return Boolean(item.source_url) || isLikelyImageUrl(item.image_url);
+  // Link de vídeo salvo sem capa (Reel sem prévia) também abre no player.
+  return (
+    Boolean(item.source_url) ||
+    isLikelyImageUrl(item.image_url) ||
+    Boolean(embedUrlFor(item.image_url))
+  );
 }
 
 /**
@@ -351,9 +356,9 @@ export function buildGallery(items: GalleryMediaItem[], fallbackAlt: string) {
         selectId: item.id,
         src,
         alt: item.caption || fallbackAlt,
-        sourceUrl: item.source_url,
+        sourceUrl: item.source_url ?? (embedUrlFor(item.image_url) ? item.image_url : null),
         selected: item.selected,
-        embedUrl: i === 0 ? embedUrlFor(item.source_url) : null,
+        embedUrl: i === 0 ? embedUrlFor(item.source_url ?? item.image_url) : null,
         slideCount: slides.length,
       });
     });

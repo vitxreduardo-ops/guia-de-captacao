@@ -72,6 +72,7 @@ export function LightboxImage({
   const [currentIndex, setCurrentIndex] = useState(index ?? 0);
   const [loadedIds, setLoadedIds] = useState<Record<string, boolean>>({});
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
+  const [thumbFailed, setThumbFailed] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
   const items =
@@ -168,11 +169,12 @@ export function LightboxImage({
           src={src}
           alt={alt}
           caption={alt}
+          onFailed={() => setThumbFailed(true)}
           className={`${className ?? ""} ${
             selected ? "opacity-40 grayscale" : ""
           }`}
         />
-        {thumb.embedUrl ? (
+        {thumb.embedUrl && !thumbFailed ? (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 pl-0.5 text-sm text-neutral-900 shadow-sm">
               ▶
