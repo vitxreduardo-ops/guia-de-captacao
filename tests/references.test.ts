@@ -128,3 +128,12 @@ describe("embedUrlFor", () => {
     expect(embedUrlFor(url)).toBe(expected);
   });
 });
+
+import { buildGallery as bg, isShowableAsImage as show } from "@/lib/references";
+it("Reel salvo sem capa abre no player", () => {
+  const item = { id: "r", image_url: "https://www.instagram.com/reel/ABC123/", source_url: null, caption: "", selected: false };
+  expect(show(item)).toBe(true);
+  const g = bg([item], "x").gallery[0];
+  expect(g.embedUrl).toBe("https://www.instagram.com/reel/ABC123/embed/");
+  expect(g.sourceUrl).toBe(item.image_url);
+});
