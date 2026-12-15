@@ -314,6 +314,10 @@ function BillingFields({
       ? ""
       : (card.unit_price_cents / 100).toFixed(2).replace(".", ",")
   );
+  // Peça mensal sem valor: a mensalidade do contrato já cobre.
+  const incluso = card.contract_type === "mensal" && card.unit_price_cents === 0;
+  // Volta o valor que estava ao sair de "Incluso no contrato".
+  const [lastPrice, setLastPrice] = useState(incluso ? "" : price);
 
   return (
     <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3">
@@ -329,16 +333,36 @@ function BillingFields({
                 type="radio"
                 name="contract_type"
                 value={option}
-                defaultChecked={card.contract_type === option}
+                defaultChecked={card.contract_type === option && !incluso}
+                onChange={() => {
+                  if (price === "0,00" && lastPrice) setPrice(lastPrice);
+                }}
                 className="sr-only"
               />
               {CONTRACT_TYPE_LABELS[option]}
             </label>
           ))}
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 has-checked:border-emerald-700 has-checked:bg-emerald-700 has-checked:text-white pointer-coarse:min-h-11">
+            <input
+              type="radio"
+              name="contract_type"
+              value="incluso"
+              defaultChecked={incluso}
+              onChange={() => {
+                if (price !== "0,00") setLastPrice(price);
+                setPrice("0,00");
+              }}
+              className="sr-only"
+            />
+            Incluso no contrato
+          </label>
           <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-500 has-checked:border-neutral-900 has-checked:bg-neutral-900 has-checked:text-white pointer-coarse:min-h-11">
             <input
               type="radio"
               name="contract_type"
+              onChange={() => {
+                  if (price === "0,00" && lastPrice) setPrice(lastPrice);
+                }}
               value="none"
               defaultChecked={!card.contract_type}
               className="sr-only"

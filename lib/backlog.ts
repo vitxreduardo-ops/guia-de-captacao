@@ -408,11 +408,14 @@ export function readBacklogCardInput(formData: FormData): BacklogCardInput {
     sent_whatsapp: formData.get("sent_whatsapp") === "on",
     tags: parseBacklogTags(formData.get("tags")),
     backup_location: normalizeText(formData.get("backup_location")),
-    contract_type: normalizeContractType(formData.get("contract_type")),
+    // "Incluso no contrato" é mensal com valor zero: a mensalidade já paga a peça.
+    contract_type:
+      formData.get("contract_type") === "incluso" ? "mensal" : normalizeContractType(formData.get("contract_type")),
     custom_service: normalizeText(formData.get("custom_service")),
     service_id: normalizeUuid(formData.get("service_id")),
     quantity: normalizeQuantity(formData.get("quantity")),
-    unit_price_cents: normalizePrice(formData.get("unit_price_cents")),
+    unit_price_cents:
+      formData.get("contract_type") === "incluso" ? 0 : normalizePrice(formData.get("unit_price_cents")),
     paid_at: normalizeDate(formData.get("paid_at")),
     due_on: formData.has("due_on") ? normalizeDate(formData.get("due_on")) : undefined,
     payment_method: normalizePaymentMethod(formData.get("payment_method")),
