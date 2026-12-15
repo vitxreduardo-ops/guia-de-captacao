@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { notifyClientUsers } from "@/lib/clientPush";
 import { tomorrowISO } from "@/lib/editorialMonths";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { ensureMensalidades } from "@/lib/mensalidadeDb";
+import { mesAtual } from "@/lib/mensalidade";
 
 /**
  * Lembrete diário (cron da Vercel, 09:00 de Brasília): avisa o cliente de
@@ -14,6 +16,12 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
+
+  // Contrato fixo: a mensalidade do mês aparece sozinha no quadro de entregas.
+  const mensalidades = await ensureMensalidades(mesAtual()).catch((e) => {
+    console.error("Falha ao criar mensalidades", e);
+    return 0;
+  });
 
   const supabase = getSupabaseServerClient();
   const { data, error } = await supabase
@@ -36,5 +44,5 @@ export async function GET(request: Request) {
       })
     )
   );
-  return NextResponse.json({ avisos: data?.length ?? 0 });
+  return NextResponse.json({ avisos: data?.length ?? 0, mensalidades });
 }

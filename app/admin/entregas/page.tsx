@@ -3,11 +3,14 @@ import { getBacklogBoard } from "@/lib/backlog";
 import { KanbanBoard } from "@/components/admin/KanbanBoard";
 import { getCurrentClientScope } from "@/lib/clientAccess";
 import { listQuotas } from "@/lib/quotasDb";
+import { ensureMensalidades } from "@/lib/mensalidadeDb";
+import { mesAtual } from "@/lib/mensalidade";
 import { ENTREGAS_TABS } from "@/lib/secoesTabs";
 
 export const dynamic = "force-dynamic";
 
 export default async function EntregasPage() {
+  await ensureMensalidades(mesAtual());
   const board = await getBacklogBoard("entregas", await getCurrentClientScope());
   const quotas = await listQuotas(board.clients.map((client) => client.id));
 

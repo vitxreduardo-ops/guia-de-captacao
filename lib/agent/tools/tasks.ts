@@ -1,4 +1,5 @@
 import "server-only";
+import { zeraSeIncluso } from "@/lib/mensalidadeDb";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
   createBacklogActivity,
@@ -405,6 +406,7 @@ export const createTask: WriteTool<CreateTaskParams> = {
       quantity: 1,
       format: "reel",
     });
+    await zeraSeIncluso(card.id);
     await createBacklogActivity({
       cardId: card.id,
       authorId: actor.userId,

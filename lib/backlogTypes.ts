@@ -90,6 +90,8 @@ export interface BacklogCard {
   approved_by: string | null;
   /** Cobrança — só usada no quadro de entregas. */
   contract_type: ContractType | null;
+  /** Mês (AAAA-MM-01) que este card cobra como mensalidade do contrato fixo. */
+  mensalidade_mes?: string | null;
   /** Produto escrito à mão: vale só neste card, não entra no catálogo. */
   custom_service: string | null;
   service_id: string | null;
