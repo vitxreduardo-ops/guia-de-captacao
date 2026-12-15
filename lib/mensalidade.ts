@@ -43,5 +43,7 @@ export function inclusoNoContrato(slot: QuotaSlot | null) {
 
 /** Card sem valor porque a mensalidade do contrato já cobre: mostra o selo "Incluso no contrato". */
 export function cardIncluso(quotas: ClientQuota[], cards: BacklogCard[], card: BacklogCard) {
-  return card.unit_price_cents === 0 && inclusoNoContrato(quotaSlotForCard(quotas, cards, card));
+  if (card.unit_price_cents !== 0 || card.mensalidade_mes) return false;
+  // Marcado à mão ("Incluso no contrato" = mensal sem valor) ou dentro da cota.
+  return card.contract_type === "mensal" || inclusoNoContrato(quotaSlotForCard(quotas, cards, card));
 }
