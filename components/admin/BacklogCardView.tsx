@@ -1,5 +1,7 @@
 "use client";
 
+import { CardQuota } from "@/components/admin/CardQuota";
+import type { ClientQuota } from "@/lib/quotas";
 import { useState, useTransition } from "react";
 import {
   Dialog,
@@ -15,6 +17,7 @@ import {
   checklistProgress,
   type BacklogActivity,
   type BacklogCard,
+  type BacklogColumn,
   type BacklogChecklistItem,
 } from "@/lib/backlogTypes";
 import { formatBRL, lineTotalCents } from "@/lib/billingTypes";
@@ -80,6 +83,9 @@ export function BacklogCardView({
   authorNameById,
   canComment,
   showBilling = false,
+  quotas = [],
+  boardCards = [],
+  boardColumns = [],
   onClose,
   onEdit,
 }: {
@@ -96,6 +102,9 @@ export function BacklogCardView({
   canComment: boolean;
   /** Cobrança e vocabulário de entrega só valem no quadro de clientes. */
   showBilling?: boolean;
+  quotas?: ClientQuota[];
+  boardCards?: BacklogCard[];
+  boardColumns?: BacklogColumn[];
   onClose: () => void;
   onEdit: () => void;
 }) {
@@ -307,6 +316,17 @@ export function BacklogCardView({
 
           {/* Coluna da direita: histórico e comentários. */}
           <div className="flex flex-col gap-2 border-neutral-200 sm:min-h-0 sm:overflow-y-auto sm:border-l sm:pl-5">
+            {showBilling ? (
+              <CardQuota
+                card={card}
+                clientId={card.client_id}
+                format={card.format}
+                quotas={quotas}
+                boardCards={boardCards}
+                columns={boardColumns}
+              />
+            ) : null}
+
             <p className="text-xs font-medium text-neutral-500">
               Atividade e comentários
             </p>

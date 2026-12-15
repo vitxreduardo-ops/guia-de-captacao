@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quotaProgress } from "@/lib/quotas";
+import { quotaProgress, quotaSlotForCard } from "@/lib/quotas";
 
 const columns = [
   { id: "feito", billable: true },
@@ -58,5 +58,26 @@ describe("quotaProgress", () => {
       "2026-12"
     );
     expect(out.map((o) => o.done)).toEqual([1, 0]);
+  });
+});
+
+describe("quotaSlotForCard", () => {
+  const quotas = [{ client_id: "c1", item: "reel", qty: 2 }];
+  const mk = (id: string, over: object = {}) => ({ ...card({}), id, client_id: "c1", ...over });
+
+  it("diz a posição do card na cota do mês", () => {
+    const slot = quotaSlotForCard(quotas, [mk("a"), mk("b")], mk("b"), new Set(["feito"]));
+    expect(slot).toMatchObject({ item: "reel", qty: 2, nth: 2, done: 2, pending: 0 });
+  });
+
+  it("passa da cota quando já há outros no limite", () => {
+    const slot = quotaSlotForCard(quotas, [mk("a"), mk("b"), mk("c")], mk("c"));
+    expect(slot?.nth).toBe(3);
+  });
+
+  it("não conta outro mês nem outro cliente; sem cota devolve null", () => {
+    const cards = [mk("a", { post_date: "2026-11-10" }), mk("b", { client_id: "c2" }), mk("c")];
+    expect(quotaSlotForCard(quotas, cards, mk("c"))?.nth).toBe(1);
+    expect(quotaSlotForCard(quotas, cards, mk("c", { format: "foto" }))).toBeNull();
   });
 });
