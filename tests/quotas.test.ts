@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { quotaProgress } from "@/lib/quotas";
+
+const columns = [
+  { id: "feito", billable: true },
+  { id: "fazendo", billable: false },
+];
+const card = (over: object) => ({
+  service_id: null,
+  format: "reel" as const,
+  post_date: "2026-12-10" as string | null,
+  created_at: "2026-12-01T10:00:00Z",
+  contract_type: "mensal" as "mensal" | "freela" | null,
+  column_id: "feito",
+  ...over,
+});
+
+describe("quotaProgress", () => {
+  it("conta entregue, em andamento e excedente", () => {
+    const cards = [card({}), card({}), card({}), card({ column_id: "fazendo" })];
+    const [reel] = quotaProgress([{ item: "reel", qty: 2 }], cards, columns, "2026-12");
+    expect(reel).toMatchObject({ done: 3, pending: 1, extra: 1 });
+  });
+
+  it("carrossel e card contam juntos, 1 cada", () => {
+    const cards = [card({ format: "card" }), card({ format: "carrossel" })];
+    const [c] = quotaProgress([{ item: "card", qty: 4 }], cards, columns, "2026-12");
+    expect(c.done).toBe(2);
+  });
+
+  it("ignora outro mês, freela e formato sem cota", () => {
+    const cards = [
+      card({ post_date: "2026-11-30" }),
+      card({ contract_type: "freela" }),
+      card({ format: "foto" }),
+    ];
+    const [reel] = quotaProgress([{ item: "reel", qty: 4 }], cards, columns, "2026-12");
+    expect(reel).toMatchObject({ done: 0, pending: 0 });
+  });
+
+  it("card sem contract_type conta na cota", () => {
+    const [reel] = quotaProgress([{ item: "reel", qty: 4 }], [card({ contract_type: null })], columns, "2026-12");
+    expect(reel.done).toBe(1);
+  });
+
+  it("sem data de entrega, conta no mês de criação", () => {
+    const cards = [card({ post_date: null }), card({ post_date: null, created_at: "2026-11-30T10:00:00Z" })];
+    const [reel] = quotaProgress([{ item: "reel", qty: 4 }], cards, columns, "2026-12");
+    expect(reel.done).toBe(1);
+  });
+
+  it("serviço com cota própria vence o formato", () => {
+    const cards = [card({ service_id: "plan" })];
+    const out = quotaProgress(
+      [{ item: "s:plan", qty: 1 }, { item: "reel", qty: 4 }],
+      cards,
+      columns,
+      "2026-12"
+    );
+    expect(out.map((o) => o.done)).toEqual([1, 0]);
+  });
+});

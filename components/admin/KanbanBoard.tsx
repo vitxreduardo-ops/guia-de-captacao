@@ -32,6 +32,8 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Copy } from "lucide-react";
+import { QuotaStrip } from "@/components/admin/QuotaStrip";
+import type { ClientQuota } from "@/lib/quotas";
 import {
   Popover,
   PopoverContent,
@@ -990,8 +992,11 @@ function SortableColumn({
 export function KanbanBoard({
   board,
   tabs,
+  quotas,
 }: {
   board: BacklogBoard;
+  /** Cotas mensais por cliente; só o quadro de entregas passa. */
+  quotas?: ClientQuota[];
   /** Abas Kanban/Calendário, renderizadas pela página. */
   tabs?: React.ReactNode;
 }) {
@@ -1251,6 +1256,16 @@ export function KanbanBoard({
           />
         </div>
       </div>
+
+      {board.board === "entregas" && quotas ? (
+        <QuotaStrip
+          quotas={quotas}
+          clients={board.clients}
+          services={board.services}
+          cards={cards}
+          columns={columns}
+        />
+      ) : null}
 
       <DndContext
         // Id fixo: sem ele o dnd-kit gera os ids de acessibilidade por
