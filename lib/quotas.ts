@@ -62,3 +62,48 @@ export function quotaProgress(
     return { item, qty, done, pending, extra: Math.max(0, done - qty) };
   });
 }
+
+export interface QuotaSlot {
+  item: string;
+  qty: number;
+  /** Posição deste card na cota do mês (o 4º de 4). */
+  nth: number;
+  /** Cards do mês (este incluído) já em coluna de entrega concluída. */
+  done: number;
+  /** Cards do mês (este incluído) ainda no caminho. */
+  pending: number;
+}
+
+/**
+ * Onde um card cai na cota do cliente no mês dele, contando os outros cards
+ * (entregues ou não). `null` quando o cliente não tem cota para este card.
+ */
+export function quotaSlotForCard(
+  quotas: Pick<ClientQuota, "client_id" | "item" | "qty">[],
+  cards: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id">[],
+  card: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id">,
+  billable: Set<string> = new Set()
+): QuotaSlot | null {
+  if (!card.client_id || card.contract_type === "freela") return null;
+  const own = quotas.filter((quota) => quota.client_id === card.client_id);
+  const items = new Set(own.map((quota) => quota.item));
+  const item = quotaItemFor(card, items);
+  if (!item) return null;
+  const month = (card.post_date ?? card.created_at).slice(0, 7);
+  const mine = cards.filter(
+    (other) =>
+      other.id !== card.id &&
+      other.client_id === card.client_id &&
+      other.contract_type !== "freela" &&
+      (other.post_date ?? other.created_at).startsWith(month) &&
+      quotaItemFor(other, items) === item
+  );
+  const done = mine.filter((c) => billable.has(c.column_id)).length + (billable.has(card.column_id) ? 1 : 0);
+  return {
+    item,
+    qty: own.find((quota) => quota.item === item)!.qty,
+    nth: mine.length + 1,
+    done,
+    pending: mine.length + 1 - done,
+  };
+}

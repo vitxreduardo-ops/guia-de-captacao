@@ -20,6 +20,7 @@ import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   type BacklogCard,
+  type BacklogColumn,
   type BacklogActivity,
   type BacklogChecklistItem,
   type BacklogClientOption,
@@ -29,6 +30,8 @@ import {
   isoToBrasilia,
 } from "@/lib/backlogTypes";
 import { formatBRL } from "@/lib/billingTypes";
+import { CardQuota } from "@/components/admin/CardQuota";
+import type { ClientQuota } from "@/lib/quotas";
 import {
   createBacklogChecklistItemAction,
   createBacklogNoteAction,
@@ -469,6 +472,9 @@ export function BacklogCardDrawer({
   users,
   services = [],
   showBilling = false,
+  quotas = [],
+  boardCards = [],
+  boardColumns = [],
   onClose,
   onSave,
   onDelete,
@@ -484,6 +490,10 @@ export function BacklogCardDrawer({
   services?: ServiceOption[];
   /** Cobrança só aparece no quadro de entregas. */
   showBilling?: boolean;
+  /** Cotas e cards do quadro: o aviso mostra onde este card cai na cota. */
+  quotas?: ClientQuota[];
+  boardCards?: BacklogCard[];
+  boardColumns?: BacklogColumn[];
   onClose: () => void;
   onSave: (formData: FormData) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -493,6 +503,7 @@ export function BacklogCardDrawer({
   const [tab, setTab] = useState<"entrega" | "instagram">("entrega");
   // Formato, agendamento e data moram aqui porque as duas abas leem os mesmos.
   const [format, setFormat] = useState<string>(card.format);
+  const [clientId, setClientId] = useState<string>(card.client_id ?? "none");
   const igLocked = card.ig_status === "publicando" || card.ig_status === "publicado";
   const [scheduled, setScheduled] = useState(card.ig_status === "agendado" || igLocked);
   const [publishAt, setPublishAt] = useState(
@@ -613,6 +624,18 @@ export function BacklogCardDrawer({
     </div>
   );
 
+  const quotaNote = showBilling ? (
+    <CardQuota
+      card={card}
+      clientId={clientId === "none" ? null : clientId}
+      format={format as BacklogCard["format"]}
+      quotas={quotas}
+      boardCards={boardCards}
+      columns={boardColumns}
+      className="mb-3"
+    />
+  ) : null;
+
   const clientField = (
     <div>
       <label className={labelClass} htmlFor="backlog-client">
@@ -621,7 +644,8 @@ export function BacklogCardDrawer({
       <select
         id="backlog-client"
         name="client_id"
-        defaultValue={card.client_id ?? "none"}
+        value={clientId}
+        onChange={(event) => setClientId(event.target.value)}
         className={inputClass}
       >
         <option value="none">Sem cliente</option>
@@ -1006,6 +1030,8 @@ export function BacklogCardDrawer({
               cardId={card.id}
               items={checklist.filter((item) => item.card_id === card.id)}
             />
+
+            {quotaNote}
 
             <ActivitySection
               cardId={card.id}

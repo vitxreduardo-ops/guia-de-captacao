@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { DailyTodoList } from "@/components/admin/DailyTodoList";
 import { HomeChat } from "@/components/admin/HomeChat";
+import { PainelCotas } from "@/components/admin/PainelCotas";
+import { getQuotaOverview } from "@/lib/quotasDb";
 import { PainelMotion } from "@/components/admin/PainelMotion";
 import {
   PainelAtencao,
@@ -30,13 +32,14 @@ const plural = (n: number, one: string, many: string) =>
 
 export default async function AdminHub() {
   const clientScope = await getCurrentClientScope();
-  const [session, username, { todos, users }, cards, reminders] =
+  const [session, username, { todos, users }, cards, reminders, quotaOverview] =
     await Promise.all([
       getCurrentSession(),
       getCurrentUsername(),
       listDailyTodos(),
       getPainelCards(clientScope),
       getReminders(clientScope),
+      getQuotaOverview(clientScope),
     ]);
 
   // Quem não conectou agenda não vê o bloco de hoje — e nem paga a consulta.
@@ -226,6 +229,15 @@ export default async function AdminHub() {
 
           <div data-anim className="max-lg:order-4 lg:col-span-4">
             <PainelSemana days={days} items={week} />
+          </div>
+
+          <div data-anim className="max-lg:order-5 lg:col-span-4">
+            <PainelCotas
+              rows={quotaOverview.rows}
+              clients={quotaOverview.clients}
+              services={quotaOverview.services}
+              quotas={quotaOverview.quotas}
+            />
           </div>
         </div>
       </PainelMotion>

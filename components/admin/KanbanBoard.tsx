@@ -32,7 +32,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Copy } from "lucide-react";
-import { QuotaStrip } from "@/components/admin/QuotaStrip";
 import type { ClientQuota } from "@/lib/quotas";
 import {
   Popover,
@@ -995,7 +994,7 @@ export function KanbanBoard({
   quotas,
 }: {
   board: BacklogBoard;
-  /** Cotas mensais por cliente; só o quadro de entregas passa. */
+  /** Cotas mensais por cliente; o aviso do card as usa. */
   quotas?: ClientQuota[];
   /** Abas Kanban/Calendário, renderizadas pela página. */
   tabs?: React.ReactNode;
@@ -1257,16 +1256,6 @@ export function KanbanBoard({
         </div>
       </div>
 
-      {board.board === "entregas" && quotas ? (
-        <QuotaStrip
-          quotas={quotas}
-          clients={board.clients}
-          services={board.services}
-          cards={cards}
-          columns={columns}
-        />
-      ) : null}
-
       <DndContext
         // Id fixo: sem ele o dnd-kit gera os ids de acessibilidade por
         // contador, que sai diferente no servidor e no cliente e quebra a
@@ -1394,6 +1383,9 @@ export function KanbanBoard({
           authorNameById={assigneeNameById}
           canComment={columns[0]?.id !== openCard.column_id}
           showBilling={board.board === "entregas"}
+          quotas={quotas}
+          boardCards={cards}
+          boardColumns={columns}
           onClose={() => setOpenCardId(null)}
           onEdit={() => setEditingCardId(openCard.id)}
         />
@@ -1410,6 +1402,9 @@ export function KanbanBoard({
           users={board.users}
           services={board.services}
           showBilling={board.board === "entregas"}
+          quotas={quotas}
+          boardCards={cards}
+          boardColumns={columns}
           onClose={() => {
             setEditingCardId(null);
             setOpenCardId(null);

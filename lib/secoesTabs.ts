@@ -12,6 +12,7 @@ export type SecaoTab = {
 export const ENTREGAS_TABS: SecaoTab[] = [
   { href: "/admin/entregas", label: "Quadro" },
   { href: "/admin/entregas/calendario", label: "Calendário" },
+  { href: "/admin/entregas/cotas", label: "Cotas" },
 ];
 
 export const FINANCEIRO_TABS: SecaoTab[] = [
