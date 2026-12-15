@@ -2,6 +2,7 @@
 
 import { CardQuota } from "@/components/admin/CardQuota";
 import type { ClientQuota } from "@/lib/quotas";
+import { cardIncluso } from "@/lib/mensalidade";
 import { useState, useTransition } from "react";
 import {
   Dialog,
@@ -206,7 +207,13 @@ export function BacklogCardView({
             {card.backup_location ?? "—"}
           </Field>
 
-          {card.unit_price_cents !== null ? (
+          {cardIncluso(quotas, boardCards, card) ? (
+            <Field label="Cobrança">
+              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700">
+                Incluso no contrato
+              </span>
+            </Field>
+          ) : card.unit_price_cents !== null ? (
             <Field label="Cobrança" numeric>
               {card.quantity} × {formatBRL(card.unit_price_cents)} ={" "}
               <strong>{formatBRL(lineTotalCents(card))}</strong>
