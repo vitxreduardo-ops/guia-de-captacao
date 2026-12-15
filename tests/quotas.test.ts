@@ -75,6 +75,11 @@ describe("quotaSlotForCard", () => {
     expect(slot?.nth).toBe(3);
   });
 
+  it("ocupa a cota na ordem de criação: o card mais antigo é o 1º", () => {
+    const old = mk("z", { created_at: "2026-12-01T09:00:00Z" });
+    expect(quotaSlotForCard(quotas, [mk("a"), mk("b")], old)?.nth).toBe(1);
+  });
+
   it("não conta outro mês nem outro cliente; sem cota devolve null", () => {
     const cards = [mk("a", { post_date: "2026-11-10" }), mk("b", { client_id: "c2" }), mk("c")];
     expect(quotaSlotForCard(quotas, cards, mk("c"))?.nth).toBe(1);

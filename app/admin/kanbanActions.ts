@@ -1,5 +1,6 @@
 "use server";
 
+import { zeraSeIncluso } from "@/lib/mensalidadeDb";
 import { revalidatePath } from "next/cache";
 import { getCurrentSession, requireTeam } from "@/lib/session";
 import {
@@ -152,6 +153,7 @@ export async function createBacklogCardAction(formData: FormData) {
   const input = readBacklogCardInput(formData);
   const session = await getCurrentSession();
   const card = await createBacklogCard(columnId, input);
+  await zeraSeIncluso(card.id);
   const { board } = await getBacklogCardBrief(card.id);
   await notifyAssignees({
     userIds: input.assignee_ids,
@@ -173,6 +175,7 @@ export async function updateBacklogCardAction(formData: FormData) {
   // pessoa não deve reaparecer como novidade na campainha.
   const { assigneeIds: previousAssigneeIds, board } = await getBacklogCardBrief(id);
   await updateBacklogCard(id, input);
+  await zeraSeIncluso(id);
   // Só quem entrou agora recebe aviso: quem já era responsável não deve ver a
   // mesma novidade de novo a cada vez que alguém salva o card.
   const novos = input.assignee_ids.filter(
@@ -205,6 +208,7 @@ export async function moveBacklogCardAction(params: {
     authorId: session?.userId ?? null,
   });
   if (result.moved) {
+    await zeraSeIncluso(params.cardId);
     // Entrou numa coluna liberada ao cliente: ele passa a ver o material, e é
     // avisado no celular.
     const info = await getCardPortalInfo(params.cardId);

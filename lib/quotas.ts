@@ -27,6 +27,11 @@ export interface QuotaProgress {
   extra: number;
 }
 
+/** Freela e o card da mensalidade não gastam cota. */
+function foraDaCota(card: { contract_type: BacklogCard["contract_type"]; mensalidade_mes?: string | null }) {
+  return card.contract_type === "freela" || !!card.mensalidade_mes;
+}
+
 /** Cota que um card consome: a do serviço, se houver; senão a do formato. */
 export function quotaItemFor(card: Pick<BacklogCard, "service_id" | "format">, items: Set<string>) {
   const candidates = [
@@ -39,7 +44,7 @@ export function quotaItemFor(card: Pick<BacklogCard, "service_id" | "format">, i
 /** Progresso de um cliente num mês (`YYYY-MM`): data da entrega; sem ela, mês de criação do card. */
 export function quotaProgress(
   quotas: Pick<ClientQuota, "item" | "qty">[],
-  cards: Pick<BacklogCard, "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id">[],
+  cards: Pick<BacklogCard, "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes">[],
   columns: Pick<BacklogColumn, "id" | "billable">[],
   month: string
 ): QuotaProgress[] {
@@ -48,7 +53,7 @@ export function quotaProgress(
   const count = new Map<string, { done: number; pending: number }>();
 
   for (const card of cards) {
-    if (card.contract_type === "freela" || !(card.post_date ?? card.created_at).startsWith(month)) continue;
+    if (foraDaCota(card) || !(card.post_date ?? card.created_at).startsWith(month)) continue;
     const item = quotaItemFor(card, items);
     if (!item) continue;
     const bucket = count.get(item) ?? { done: 0, pending: 0 };
@@ -66,7 +71,7 @@ export function quotaProgress(
 export interface QuotaSlot {
   item: string;
   qty: number;
-  /** Posição deste card na cota do mês (o 4º de 4). */
+  /** Posição deste card na cota do mês, pela ordem de criação (o 4º de 4). */
   nth: number;
   /** Cards do mês (este incluído) já em coluna de entrega concluída. */
   done: number;
@@ -80,11 +85,11 @@ export interface QuotaSlot {
  */
 export function quotaSlotForCard(
   quotas: Pick<ClientQuota, "client_id" | "item" | "qty">[],
-  cards: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id">[],
-  card: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id">,
+  cards: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes">[],
+  card: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes">,
   billable: Set<string> = new Set()
 ): QuotaSlot | null {
-  if (!card.client_id || card.contract_type === "freela") return null;
+  if (!card.client_id || foraDaCota(card)) return null;
   const own = quotas.filter((quota) => quota.client_id === card.client_id);
   const items = new Set(own.map((quota) => quota.item));
   const item = quotaItemFor(card, items);
@@ -94,7 +99,7 @@ export function quotaSlotForCard(
     (other) =>
       other.id !== card.id &&
       other.client_id === card.client_id &&
-      other.contract_type !== "freela" &&
+      !foraDaCota(other) &&
       (other.post_date ?? other.created_at).startsWith(month) &&
       quotaItemFor(other, items) === item
   );
@@ -102,7 +107,8 @@ export function quotaSlotForCard(
   return {
     item,
     qty: own.find((quota) => quota.item === item)!.qty,
-    nth: mine.length + 1,
+    // A cota vai sendo ocupada na ordem de criação dos cards.
+    nth: mine.filter((o) => o.created_at < card.created_at || (o.created_at === card.created_at && o.id < card.id)).length + 1,
     done,
     pending: mine.length + 1 - done,
   };
