@@ -50,7 +50,7 @@ export function PainelCotas({
   const [editId, setEditId] = useState("");
 
   const itemLabel = (item: string) =>
-    QUOTA_ITEM_LABELS[item] ?? services.find((s) => `s:${s.id}` === item)?.name ?? "Serviço";
+    QUOTA_ITEM_LABELS[item] ?? (item.startsWith("t:") ? item.slice(2) : null) ?? services.find((s) => `s:${s.id}` === item)?.name ?? "Serviço";
 
   // Passou da cota primeiro, depois os que ainda faltam; completo fica de fora.
   const monthIndex = month ? Number(month.slice(5, 7)) - 1 : new Date().getMonth();
@@ -153,7 +153,7 @@ export function PainelCotas({
                 <input type="number" min={0} name={`q_${item}`} defaultValue={qtyOf(item)} placeholder="0" className="w-20 rounded-lg border border-neutral-300 px-2 py-1 text-right" />
               </label>
             ))}
-            {own.filter((q) => q.item.startsWith("s:")).map((q) => (
+            {own.filter((q) => q.item.startsWith("s:") || q.item.startsWith("t:")).map((q) => (
               <label key={q.item} className="flex items-center justify-between gap-3">
                 <span className="truncate">{itemLabel(q.item)}</span>
                 <input type="number" min={0} name={`q_${q.item}`} defaultValue={q.qty} className="w-20 rounded-lg border border-neutral-300 px-2 py-1 text-right" />
@@ -168,8 +168,12 @@ export function PainelCotas({
               </select>
               <input type="number" min={1} name="new_service_qty" defaultValue={1} aria-label="Quantidade do serviço" className="w-16 rounded-lg border border-neutral-300 px-2 py-1 text-right" />
             </div>
+            <div className="flex items-center gap-2">
+              <input name="new_text" placeholder="+ Escreva o serviço (ex.: Motion)" aria-label="Serviço escrito" className="min-w-0 flex-1 rounded-lg border border-neutral-300 px-2 py-1" />
+              <input type="number" min={1} name="new_text_qty" defaultValue={1} aria-label="Quantidade do serviço escrito" className="w-16 rounded-lg border border-neutral-300 px-2 py-1 text-right" />
+            </div>
           </div>
-          <p className="text-xs text-neutral-500">Campo vazio ou 0 remove a cota. Carrossel conta como card.</p>
+          <p className="text-xs text-neutral-500">Campo vazio ou 0 remove a cota. Carrossel conta como card. Serviço escrito conta os cards com o mesmo serviço.</p>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => dialog.current?.close()} className="rounded-lg px-3 py-2 hover:bg-neutral-100">Cancelar</button>
             <button type="submit" disabled={!editId} className="rounded-lg bg-neutral-900 px-4 py-2 font-semibold text-white disabled:opacity-40">Salvar</button>

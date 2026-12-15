@@ -53,11 +53,11 @@ export async function getQuotaOverview(
   const { data: cardRows } = withQuota.length
     ? await supabase
         .from("backlog_cards")
-        .select("client_id, service_id, format, post_date, created_at, contract_type, column_id, mensalidade_mes")
+        .select("client_id, service_id, format, post_date, created_at, contract_type, column_id, mensalidade_mes, custom_service")
         .in("client_id", withQuota.map((client) => client.id))
         .in("column_id", columns.map((column) => column.id))
     : { data: [] };
-  const cards = (cardRows ?? []) as (Pick<BacklogCard, "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes">)[];
+  const cards = (cardRows ?? []) as (Pick<BacklogCard, "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes" | "custom_service">)[];
 
   const now = new Date();
   const month = monthOverride ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;

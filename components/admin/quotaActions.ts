@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { assertClientAllowed, getCurrentClientScope } from "@/lib/clientAccess";
-import { QUOTA_FORMAT_ITEMS } from "@/lib/quotas";
+import { QUOTA_FORMAT_ITEMS, textQuotaItem } from "@/lib/quotas";
 import { setQuota } from "@/lib/quotasDb";
 import { requireTeam } from "@/lib/session";
 
@@ -16,12 +16,15 @@ export async function saveQuotasAction(formData: FormData) {
 
   for (const item of QUOTA_FORMAT_ITEMS) await setQuota(clientId, item, qty(`q_${item}`));
 
-  // Serviços já cadastrados vêm como `q_s:<id>`; o "novo" vem em dois campos.
+  // Serviços já cadastrados vêm como `q_s:<id>` (catálogo) ou `q_t:<texto>` (escrito); o "novo" vem em dois campos.
   for (const key of formData.keys()) {
-    if (key.startsWith("q_s:")) await setQuota(clientId, key.slice(2), qty(key));
+    if (key.startsWith("q_s:") || key.startsWith("q_t:")) await setQuota(clientId, key.slice(2), qty(key));
   }
   const newService = String(formData.get("new_service") ?? "");
   if (newService) await setQuota(clientId, `s:${newService}`, qty("new_service_qty") || 1);
+
+  const newText = String(formData.get("new_text") ?? "").trim();
+  if (newText) await setQuota(clientId, textQuotaItem(newText), qty("new_text_qty") || 1);
 
   revalidatePath("/admin/entregas");
 }

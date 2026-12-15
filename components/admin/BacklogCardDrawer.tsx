@@ -374,13 +374,6 @@ function BillingFields({
 
       <p className={labelClass}>Cobrança</p>
 
-      <input
-        name="custom_service"
-        defaultValue={card.custom_service ?? ""}
-        placeholder="Produto personalizado (opcional)"
-        className={`${inputClass} mb-2`}
-      />
-
       <div className="grid grid-cols-[1fr_5rem_7rem] gap-2">
         <select
           name="service_id"
@@ -933,6 +926,20 @@ export function BacklogCardDrawer({
                     "Reel" por padrão e o portal mostrava o formato errado. */}
                 <div className="grid grid-cols-2 gap-3">
                   {formatField}
+                  {showBilling ? (
+                    <div>
+                      <label className={labelClass} htmlFor="backlog-custom-service">
+                        Serviço
+                      </label>
+                      <input
+                        id="backlog-custom-service"
+                        name="custom_service"
+                        defaultValue={card.custom_service ?? ""}
+                        placeholder="Ex.: planejamento, motion"
+                        className={inputClass}
+                      />
+                    </div>
+                  ) : null}
                 </div>
                 {assigneesField}
 
