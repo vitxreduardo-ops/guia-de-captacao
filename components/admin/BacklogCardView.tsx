@@ -207,6 +207,10 @@ export function BacklogCardView({
             {card.backup_location ?? "—"}
           </Field>
 
+          {card.custom_service ? (
+            <Field label="Serviço">{card.custom_service}</Field>
+          ) : null}
+
           {cardIncluso(quotas, boardCards, card) ? (
             <Field label="Cobrança">
               <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700">

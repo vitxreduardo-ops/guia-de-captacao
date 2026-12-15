@@ -39,7 +39,7 @@ export function CardQuota({
       }`}
     >
       <p>
-        {QUOTA_ITEM_LABELS[slot.item] ?? "Serviço"} do mês:{" "}
+        {QUOTA_ITEM_LABELS[slot.item] ?? (slot.item.startsWith("t:") ? slot.item.slice(2) : "Serviço")} do mês:{" "}
         {over
           ? `esta é a ${slot.nth}ª e a cota é ${slot.qty}. Passa da cota (+${slot.nth - slot.qty} extra).`
           : last

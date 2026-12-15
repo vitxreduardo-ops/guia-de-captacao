@@ -32,10 +32,23 @@ function foraDaCota(card: { contract_type: BacklogCard["contract_type"]; mensali
   return card.contract_type === "freela" || !!card.mensalidade_mes;
 }
 
-/** Cota que um card consome: a do serviço, se houver; senão a do formato. */
-export function quotaItemFor(card: Pick<BacklogCard, "service_id" | "format">, items: Set<string>) {
+/** Serviço escrito à mão: "Motion", "motion " e "Mótion" são o mesmo. */
+export function normalizeServiceText(text: string) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/** Nome de cota de serviço escrito à mão (planejamento, institucional, motion...). */
+export const textQuotaItem = (text: string) => `t:${text.trim().replace(/\s+/g, " ")}`;
+
+/**
+ * Cota que um card consome: a do serviço do catálogo; senão a do serviço
+ * escrito no card; senão a do formato.
+ */
+export function quotaItemFor(card: Pick<BacklogCard, "service_id" | "format"> & { custom_service?: string | null }, items: Set<string>) {
+  const written = card.custom_service ? normalizeServiceText(card.custom_service) : "";
   const candidates = [
     card.service_id ? `s:${card.service_id}` : null,
+    written ? [...items].find((item) => item.startsWith("t:") && normalizeServiceText(item.slice(2)) === written) ?? null : null,
     card.format === "carrossel" ? "card" : card.format,
   ];
   return candidates.find((item): item is string => item !== null && items.has(item)) ?? null;
@@ -44,7 +57,7 @@ export function quotaItemFor(card: Pick<BacklogCard, "service_id" | "format">, i
 /** Progresso de um cliente num mês (`YYYY-MM`): data da entrega; sem ela, mês de criação do card. */
 export function quotaProgress(
   quotas: Pick<ClientQuota, "item" | "qty">[],
-  cards: Pick<BacklogCard, "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes">[],
+  cards: (Pick<BacklogCard, "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes"> & { custom_service?: string | null })[],
   columns: Pick<BacklogColumn, "id" | "billable">[],
   month: string
 ): QuotaProgress[] {
@@ -85,8 +98,8 @@ export interface QuotaSlot {
  */
 export function quotaSlotForCard(
   quotas: Pick<ClientQuota, "client_id" | "item" | "qty">[],
-  cards: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes">[],
-  card: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes">,
+  cards: (Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes"> & { custom_service?: string | null })[],
+  card: Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes"> & { custom_service?: string | null },
   billable: Set<string> = new Set()
 ): QuotaSlot | null {
   if (!card.client_id || foraDaCota(card)) return null;

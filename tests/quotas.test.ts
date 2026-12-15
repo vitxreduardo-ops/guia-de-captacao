@@ -61,6 +61,14 @@ describe("quotaProgress", () => {
   });
 });
 
+describe("serviço escrito à mão", () => {
+  it("card com o mesmo serviço escrito conta na cota dele, sem ligar pra acento e caixa", () => {
+    const cards = [card({ custom_service: "Mótion " }), card({ custom_service: "planejamento" }), card({})];
+    const rows = quotaProgress([{ item: "t:Motion", qty: 2 }, { item: "reel", qty: 4 }], cards, columns, "2026-12");
+    expect(rows.map((r) => r.done)).toEqual([1, 2]);
+  });
+});
+
 describe("quotaSlotForCard", () => {
   const quotas = [{ client_id: "c1", item: "reel", qty: 2 }];
   const mk = (id: string, over: object = {}) => ({ ...card({}), id, client_id: "c1", ...over });
