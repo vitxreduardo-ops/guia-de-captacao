@@ -55,7 +55,18 @@ export async function ensureMensalidades(mes: string) {
     });
     // 23505: outra execução criou a mesma mensalidade agora há pouco.
     if (error && error.code !== "23505") throw error;
-    if (!error) criados += 1;
+    if (error) continue;
+    criados += 1;
+    // Peças do mês criadas antes da mensalidade: as que cabem na cota vão a zero.
+    const { data: pecas, error: pErr } = await supabase
+      .from("backlog_cards")
+      .select("id")
+      .eq("client_id", c.clientId)
+      .is("mensalidade_mes", null)
+      .gt("unit_price_cents", 0)
+      .or(`and(post_date.gte.${mes}-01,post_date.lte.${vencimento(mes, 31)}),and(post_date.is.null,created_at.gte.${mes}-01,created_at.lt.${vencimento(mes, 31)}T23:59:59.999)`);
+    if (pErr) throw pErr;
+    for (const peca of pecas ?? []) await zeraSeIncluso(peca.id as string);
   }
   return criados;
 }
