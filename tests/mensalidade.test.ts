@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contratosDoMes, inclusoNoContrato, tituloMensalidade, vencimento } from "@/lib/mensalidade";
+import { cardIncluso, contratosDoMes, inclusoNoContrato, tituloMensalidade, vencimento } from "@/lib/mensalidade";
 import { quotaProgress } from "@/lib/quotas";
 
 const contrato = { clientId: "c", cents: 150000, dia: 10, inicio: "2026-11-15", fim: null };
@@ -31,5 +31,12 @@ describe("mensalidade do contrato fixo", () => {
     const base = { service_id: null, format: "card" as const, post_date: null, created_at: "2026-12-01T00:00:00Z", contract_type: null, column_id: "feito" };
     const rows = quotaProgress([{ item: "card", qty: 4 }], [base, { ...base, mensalidade_mes: "2026-12-01" }], [{ id: "feito", billable: true }], "2026-12");
     expect(rows[0].done).toBe(1);
+  });
+
+  it("selo incluso: valor zero e dentro da cota", () => {
+    const quotas = [{ client_id: "c", item: "card", qty: 1 }];
+    const base = { id: "a", client_id: "c", service_id: null, format: "card", post_date: "2026-12-10", created_at: "2026-12-01", contract_type: null, column_id: "x", unit_price_cents: 0 } as never;
+    expect(cardIncluso(quotas, [], base)).toBe(true);
+    expect(cardIncluso(quotas, [], { ...(base as object), unit_price_cents: 5000 } as never)).toBe(false);
   });
 });

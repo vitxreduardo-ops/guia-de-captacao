@@ -1,4 +1,5 @@
-import type { QuotaSlot } from "@/lib/quotas";
+import { quotaSlotForCard, type ClientQuota, type QuotaSlot } from "@/lib/quotas";
+import type { BacklogCard } from "@/lib/backlogTypes";
 
 /** Contrato fixo de um cliente (tabela recurring_clients). */
 export interface ContratoFixo {
@@ -38,4 +39,9 @@ export function contratosDoMes(contratos: ContratoFixo[], mes: string) {
 /** Dentro da cota do contrato fixo: a peça já está paga pela mensalidade. */
 export function inclusoNoContrato(slot: QuotaSlot | null) {
   return !!slot && slot.nth <= slot.qty;
+}
+
+/** Card sem valor porque a mensalidade do contrato já cobre: mostra o selo "Incluso no contrato". */
+export function cardIncluso(quotas: ClientQuota[], cards: BacklogCard[], card: BacklogCard) {
+  return card.unit_price_cents === 0 && inclusoNoContrato(quotaSlotForCard(quotas, cards, card));
 }
