@@ -597,7 +597,20 @@ export function BacklogCardDrawer({
             {BACKLOG_FORMAT_LABELS[format]}
           </option>
         ))}
+        {/* Planejamento, institucional, motion...: só nas entregas de cliente. */}
+        {showBilling ? <option value="outro">Outro (escrever)</option> : null}
       </select>
+      {format === "outro" ? (
+        <input
+          name="format_custom"
+          aria-label="Nome do formato"
+          defaultValue={card.format_custom ?? ""}
+          placeholder="Ex.: Planejamento, Institucional"
+          required
+          autoFocus={card.format !== "outro"}
+          className={`mt-2 ${inputClass}`}
+        />
+      ) : null}
     </div>
   );
 

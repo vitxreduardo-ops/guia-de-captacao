@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   BACKLOG_FORMAT_LABELS,
+  formatLabel,
   DEFAULT_DURATION_MINUTES,
   checklistProgress,
   type BacklogActivity,
@@ -156,7 +157,7 @@ export function BacklogCardView({
               {columnName}
             </span>
             <span aria-hidden>·</span>
-            <span>{BACKLOG_FORMAT_LABELS[card.format]}</span>
+            <span>{formatLabel(card)}</span>
             {card.approved_at ? (
               <>
                 <span aria-hidden>·</span>

@@ -71,8 +71,8 @@ export async function ensureMensalidades(mes: string) {
   return criados;
 }
 
-const SLOT_FIELDS = "id, client_id, service_id, format, post_date, created_at, contract_type, column_id, mensalidade_mes, unit_price_cents, custom_service";
-type SlotCard = Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes" | "unit_price_cents" | "custom_service">;
+const SLOT_FIELDS = "id, client_id, service_id, format, post_date, created_at, contract_type, column_id, mensalidade_mes, unit_price_cents, custom_service, format_custom";
+type SlotCard = Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes" | "unit_price_cents" | "custom_service" | "format_custom">;
 
 /**
  * Peça de cliente com contrato fixo, dentro da cota do mês: já está paga pela

@@ -7,7 +7,8 @@ import type { ServiceOption } from "@/lib/billingTypes";
 export type { ServiceOption };
 
 export const BACKLOG_FORMATS = ["reel", "carrossel", "card", "foto", "story"] as const;
-export type BacklogFormat = (typeof BACKLOG_FORMATS)[number];
+/** "outro" só existe no quadro de entregas: o nome vem escrito em `format_custom`. */
+export type BacklogFormat = (typeof BACKLOG_FORMATS)[number] | "outro";
 
 export const BACKLOG_FORMAT_LABELS: Record<BacklogFormat, string> = {
   reel: "Reel",
@@ -15,7 +16,13 @@ export const BACKLOG_FORMAT_LABELS: Record<BacklogFormat, string> = {
   card: "Card",
   foto: "Foto",
   story: "Story",
+  outro: "Outro",
 };
+
+/** Nome do formato do card; no "Outro", o que foi escrito. */
+export function formatLabel(card: { format: BacklogFormat; format_custom?: string | null }) {
+  return card.format === "outro" ? card.format_custom?.trim() || "Outro" : BACKLOG_FORMAT_LABELS[card.format];
+}
 
 /** Cores oferecidas na criação/edição de coluna. */
 export const BACKLOG_COLUMN_COLORS = [
@@ -72,6 +79,8 @@ export interface BacklogCard {
   /** Plano mostrado ao cliente no portal; linhas "Rótulo: valor". */
   client_plan: string;
   format: BacklogFormat;
+  /** Nome escrito do formato quando `format` é "outro". */
+  format_custom?: string | null;
   drive_url: string | null;
   cover_url: string | null;
   /** Arquivos da galeria do cliente mostrados na prévia do portal. */
@@ -472,7 +481,7 @@ export function checklistProgress(
 }
 
 export function isBacklogFormat(value: string): value is BacklogFormat {
-  return (BACKLOG_FORMATS as readonly string[]).includes(value);
+  return value === "outro" || (BACKLOG_FORMATS as readonly string[]).includes(value);
 }
 
 export function normalizeBacklogFormat(value: unknown): BacklogFormat {

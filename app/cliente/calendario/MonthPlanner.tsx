@@ -28,6 +28,7 @@ const FORMAT_COLORS: Record<BacklogFormat, string> = {
   card: "#7a3b6b",
   story: "#3e5c9a",
   foto: "#8a4b2d",
+  outro: "#5c5c5c",
 };
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const WEEKDAY_NAMES = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];

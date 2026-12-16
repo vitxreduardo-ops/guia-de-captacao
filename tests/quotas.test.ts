@@ -94,3 +94,15 @@ describe("quotaSlotForCard", () => {
     expect(quotaSlotForCard(quotas, cards, mk("c", { format: "foto" }))).toBeNull();
   });
 });
+
+describe("formato Outro", () => {
+  it("o nome escrito do formato conta na cota escrita igual", () => {
+    const rows = quotaProgress(
+      [{ item: "t:Planejamento", qty: 1 }],
+      [card({ format: "outro", format_custom: "planejamento" })],
+      columns,
+      "2026-12"
+    );
+    expect(rows[0].done).toBe(1);
+  });
+});
