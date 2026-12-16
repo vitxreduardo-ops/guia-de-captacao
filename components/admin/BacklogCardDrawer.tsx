@@ -3,7 +3,7 @@
 import { confirmar } from "@/components/ConfirmHost";
 import { BacklogInstagramTab } from "@/components/admin/BacklogInstagramTab";
 import type { MediaState } from "@/components/admin/InstagramMediaPicker";
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import {
   Dialog,
@@ -15,6 +15,8 @@ import {
 import {
   BACKLOG_FORMATS,
   BACKLOG_FORMAT_LABELS,
+  ENTREGA_FORMAT_LABELS,
+  formatLabel,
   CONTRACT_TYPES,
   CONTRACT_TYPE_LABELS,
   PAYMENT_METHODS,
@@ -29,7 +31,8 @@ import {
   type ServiceOption,
   isoToBrasilia,
 } from "@/lib/backlogTypes";
-import { formatBRL } from "@/lib/billingTypes";
+import { formatBRL, parseBRLToCents } from "@/lib/billingTypes";
+import { cardItemsOf } from "@/lib/cardItems";
 import { CardQuota } from "@/components/admin/CardQuota";
 import type { ClientQuota } from "@/lib/quotas";
 import {
@@ -297,184 +300,240 @@ function ActivitySection({
   );
 }
 
+type ItemRow = { key: number; service_id: string | null; name: string; quantity: string; price: string };
+
+const centsToField = (cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2).replace(".", ","));
+const fieldToCents = (value: string) => (value.trim() ? parseBRLToCents(value) : 0);
+
+/** De 12 meses atrás a 6 à frente, mais o mês já gravado se cair fora. */
+function billingMonthOptions(current: string) {
+  const now = new Date();
+  const list: string[] = [];
+  for (let offset = -12; offset <= 6; offset++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    list.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+  if (current && !list.includes(current)) list.push(current);
+  return list.sort();
+}
+
+const monthName = (value: string) =>
+  new Date(`${value}-15T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
 /**
- * Cobrança da entrega. Escolher um serviço só preenche o valor sugerido — o
- * preço fica gravado no card, então mexer no catálogo depois não altera o que
- * já foi lançado.
+ * Cobrança da entrega: vários itens (serviço do catálogo ou escrito), total
+ * somado. Escolher um serviço do catálogo só sugere o valor — o preço fica no
+ * card, então mexer no catálogo depois não muda o que já foi lançado.
  */
 function BillingFields({
   card,
   services,
+  onTotal,
 }: {
   card: BacklogCard;
   services: ServiceOption[];
+  /** Total e "incluso" para o resumo da janela, sempre em dia com o que está digitado. */
+  onTotal: (cents: number, incluso: boolean, lines: string[]) => void;
 }) {
-  const [price, setPrice] = useState(
-    card.unit_price_cents === null
-      ? ""
-      : (card.unit_price_cents / 100).toFixed(2).replace(".", ",")
-  );
   // Peça mensal sem valor: a mensalidade do contrato já cobre.
-  const incluso = card.contract_type === "mensal" && card.unit_price_cents === 0;
-  // Volta o valor que estava ao sair de "Incluso no contrato".
-  const [lastPrice, setLastPrice] = useState(incluso ? "" : price);
+  const startIncluso = card.contract_type === "mensal" && card.unit_price_cents === 0 && !card.mensalidade_mes;
+  // Sem tipo escolhido, nenhum botão fica marcado e o salvar pede a escolha.
+  const [tipo, setTipo] = useState<string>(startIncluso ? "incluso" : (card.contract_type ?? ""));
+  const incluso = tipo === "incluso";
+  const nextKey = useRef(0);
+  const [rows, setRows] = useState<ItemRow[]>(() =>
+    cardItemsOf(card, (id) => services.find((s) => s.id === id)?.name).map((item) => ({
+      key: nextKey.current++,
+      service_id: item.service_id,
+      name: item.name,
+      quantity: String(item.quantity),
+      // Incluso guardado com 0: volta vazio se sair de "Incluso".
+      price: startIncluso ? "" : centsToField(item.unit_price_cents),
+    }))
+  );
+  const update = (key: number, patch: Partial<ItemRow>) =>
+    setRows((list) => list.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  const total = incluso
+    ? 0
+    : rows.reduce((sum, row) => sum + (Math.max(1, Math.floor(Number(row.quantity)) || 1)) * fieldToCents(row.price), 0);
+  // Texto estável ("2× Vídeo"): evita avisar o resumo a cada render.
+  const linesKey = JSON.stringify(
+    rows
+      .filter((row) => row.name.trim())
+      .map((row) => `${Math.max(1, Math.floor(Number(row.quantity)) || 1)}× ${row.name.trim()}`)
+  );
+  useEffect(() => onTotal(total, incluso, JSON.parse(linesKey)), [total, incluso, linesKey, onTotal]);
+  const savedMonth = card.billing_month?.slice(0, 7) ?? card.post_date?.slice(0, 7) ?? "";
+
+  const tipos: { value: string; label: string; on: string }[] = [
+    ...CONTRACT_TYPES.map((option) => ({ value: option, label: CONTRACT_TYPE_LABELS[option], on: "has-checked:border-neutral-900 has-checked:bg-neutral-900" })),
+    { value: "incluso", label: "Incluso no contrato", on: "has-checked:border-emerald-700 has-checked:bg-emerald-700" },
+  ];
 
   return (
-    <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3">
-      <div className="mb-3">
-        <p className={labelClass}>Tipo de contrato</p>
-        <div className="flex flex-wrap gap-1.5">
-          {CONTRACT_TYPES.map((option) => (
-            <label
-              key={option}
-              className="flex cursor-pointer items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 has-checked:border-neutral-900 has-checked:bg-neutral-900 has-checked:text-white pointer-coarse:min-h-11"
-            >
-              <input
-                type="radio"
-                name="contract_type"
-                value={option}
-                defaultChecked={card.contract_type === option && !incluso}
-                onChange={() => {
-                  if (price === "0,00" && lastPrice) setPrice(lastPrice);
-                }}
-                className="sr-only"
-              />
-              {CONTRACT_TYPE_LABELS[option]}
-            </label>
-          ))}
-          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 has-checked:border-emerald-700 has-checked:bg-emerald-700 has-checked:text-white pointer-coarse:min-h-11">
+    <div className="rounded-md border border-neutral-200 p-3">
+      <p className={labelClass}>Tipo de contrato</p>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {tipos.map((option) => (
+          <label
+            key={option.value}
+            className={`flex cursor-pointer items-center rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 has-checked:text-white pointer-coarse:min-h-11 ${option.on}`}
+          >
             <input
               type="radio"
               name="contract_type"
-              value="incluso"
-              defaultChecked={incluso}
-              onChange={() => {
-                if (price !== "0,00") setLastPrice(price);
-                setPrice("0,00");
+              value={option.value}
+              required
+              checked={tipo === option.value}
+              onChange={() => setTipo(option.value)}
+              className="sr-only"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+
+      <p className={labelClass}>Itens</p>
+      <datalist id="servicos-catalogo">
+        {services.map((service) => (
+          <option key={service.id} value={service.name}>
+            {formatBRL(service.price_cents)}
+          </option>
+        ))}
+      </datalist>
+      <input
+        type="hidden"
+        name="items"
+        value={JSON.stringify(
+          rows.map(({ service_id, name, quantity, price }) => ({ service_id, name, quantity: Number(quantity), price }))
+        )}
+      />
+      <div className="flex flex-col gap-1.5">
+        <div className="grid grid-cols-[1fr_4rem_6.5rem_2rem] gap-1.5 text-[11px] font-medium text-neutral-500">
+          <span>Serviço (escolha ou escreva)</span>
+          <span>Qtd.</span>
+          <span>Valor unit.</span>
+          <span />
+        </div>
+        {rows.map((row) => (
+          <div key={row.key} className="grid grid-cols-[1fr_4rem_6.5rem_2rem] gap-1.5">
+            <input
+              list="servicos-catalogo"
+              aria-label="Serviço"
+              required
+              value={row.name}
+              placeholder="Ex.: Vídeo, Planejamento"
+              onChange={(event) => {
+                const name = event.target.value;
+                const service = services.find((s) => s.name.toLowerCase() === name.trim().toLowerCase());
+                update(row.key, {
+                  name,
+                  service_id: service?.id ?? null,
+                  ...(service && !row.price ? { price: centsToField(service.price_cents) } : {}),
+                });
               }}
-              className="sr-only"
+              className={inputClass}
             />
-            Incluso no contrato
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-500 has-checked:border-neutral-900 has-checked:bg-neutral-900 has-checked:text-white pointer-coarse:min-h-11">
             <input
-              type="radio"
-              name="contract_type"
-              onChange={() => {
-                  if (price === "0,00" && lastPrice) setPrice(lastPrice);
-                }}
-              value="none"
-              defaultChecked={!card.contract_type}
-              className="sr-only"
+              type="number"
+              min={1}
+              step={1}
+              aria-label="Quantidade"
+              value={row.quantity}
+              onChange={(event) => update(row.key, { quantity: event.target.value })}
+              className={inputClass}
             />
-            Não definido
-          </label>
+            <input
+              inputMode="decimal"
+              aria-label="Valor unitário"
+              placeholder="R$ 0,00"
+              value={incluso ? "0,00" : row.price}
+              disabled={incluso}
+              required={!incluso}
+              onChange={(event) => update(row.key, { price: event.target.value })}
+              className={`${inputClass} disabled:bg-neutral-100 disabled:text-neutral-400`}
+            />
+            <button
+              type="button"
+              aria-label="Tirar item"
+              disabled={rows.length === 1}
+              onClick={() => setRows((list) => list.filter((r) => r.key !== row.key))}
+              className="rounded-md text-lg text-neutral-400 hover:bg-neutral-200 hover:text-neutral-700 disabled:invisible"
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <div className="flex items-center justify-between pt-1">
+          <button
+            type="button"
+            onClick={() =>
+              setRows((list) => [...list, { key: nextKey.current++, service_id: null, name: "", quantity: "1", price: "" }])
+            }
+            className="rounded-md px-2 py-1 text-sm font-medium text-neutral-700 hover:bg-neutral-200 pointer-coarse:min-h-11"
+          >
+            + adicionar item
+          </button>
+          <p className="text-sm text-neutral-600">
+            Total{" "}
+            <span className={`font-semibold tabular-nums ${incluso ? "text-emerald-700" : "text-neutral-900"}`}>
+              {incluso ? "Incluso" : formatBRL(total)}
+            </span>
+          </p>
         </div>
       </div>
 
-      <p className={labelClass}>Cobrança</p>
-
-      <div className="grid grid-cols-[1fr_5rem_7rem] gap-2">
+      <label className="mt-3 block text-xs font-medium text-neutral-600">
+        Cobrar no mês
         <select
-          name="service_id"
-          aria-label="Serviço"
-          defaultValue={card.service_id ?? "none"}
-          onChange={(event) => {
-            const service = services.find((item) => item.id === event.target.value);
-            if (service) {
-              setPrice((service.price_cents / 100).toFixed(2).replace(".", ","));
-            }
-          }}
-          className={inputClass}
+          name="billing_month"
+          required
+          defaultValue={savedMonth}
+          className={`mt-1 ${inputClass}`}
         >
-          <option value="none">Sem serviço</option>
-          {services.map((service) => (
-            <option key={service.id} value={service.id}>
-              {service.name} — {formatBRL(service.price_cents)}
+          <option value="" disabled>
+            Escolha o mês
+          </option>
+          {billingMonthOptions(savedMonth).map((month) => (
+            <option key={month} value={month}>
+              {monthName(month)}
             </option>
           ))}
         </select>
-
-        <input
-          name="quantity"
-          type="number"
-          min={1}
-          step={1}
-          aria-label="Quantidade"
-          defaultValue={card.quantity ?? 1}
-          className={inputClass}
-        />
-
-        <input
-          name="unit_price_cents"
-          inputMode="decimal"
-          aria-label="Valor unitário"
-          placeholder="R$ 0,00"
-          value={price}
-          onChange={(event) => setPrice(event.target.value)}
-          className={inputClass}
-        />
-      </div>
-
-      {/* Data e forma normalmente vêm do diálogo que aparece ao arrastar para
-          Entregue; aqui elas existem para corrigir sem mover o card de novo. */}
-      <label className="mt-2 block text-xs font-medium text-neutral-600">
-        Vence em
-        <input
-          type="date"
-          name="due_on"
-          defaultValue={card.due_on ?? ""}
-          className={`mt-1 ${inputClass}`}
-        />
         <span className="mt-1 block font-normal text-neutral-500">
-          Quando o cliente deve pagar. Vazio = dia de pagamento do cliente.
+          Mês em que esta entrega entra no Financeiro.
         </span>
       </label>
 
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      {/* Data e forma normalmente vêm do diálogo que aparece ao arrastar para
+          Entregue; aqui elas existem para corrigir sem mover o card de novo. */}
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <label className="text-xs font-medium text-neutral-600">
-          Recebido em
-          <input
-            type="date"
-            name="paid_at"
-            defaultValue={card.paid_at ?? ""}
-            className={`mt-1 ${inputClass}`}
-          />
+          Prazo para o cliente pagar
+          <input type="date" name="due_on" defaultValue={card.due_on ?? ""} className={`mt-1 ${inputClass}`} />
+          <span className="mt-1 block font-normal text-neutral-500">Vazio = dia de pagamento do cliente.</span>
         </label>
         <label className="text-xs font-medium text-neutral-600">
-          Forma
-          <select
-            name="payment_method"
-            defaultValue={card.payment_method ?? "none"}
-            className={`mt-1 ${inputClass}`}
-          >
-            <option value="none">Não informada</option>
-            {PAYMENT_METHODS.map((option) => (
-              <option key={option} value={option}>
-                {PAYMENT_METHOD_LABELS[option]}
-              </option>
-            ))}
-          </select>
+          Dinheiro recebido em
+          <input type="date" name="paid_at" defaultValue={card.paid_at ?? ""} className={`mt-1 ${inputClass}`} />
+          <span className="mt-1 block font-normal text-neutral-500">Vazio = ainda a receber.</span>
         </label>
       </div>
-
       <label className="mt-2 block text-xs font-medium text-neutral-600">
-        Mês de cobrança
-        <input
-          type="month"
-          name="billing_month"
-          defaultValue={card.billing_month?.slice(0, 7) ?? ""}
+        Forma de pagamento
+        <select
+          name="payment_method"
+          defaultValue={card.payment_method ?? "none"}
           className={`mt-1 ${inputClass}`}
-        />
+        >
+          <option value="none">Não informada</option>
+          {PAYMENT_METHODS.map((option) => (
+            <option key={option} value={option}>
+              {PAYMENT_METHOD_LABELS[option]}
+            </option>
+          ))}
+        </select>
       </label>
-
-      <p className="mt-1.5 text-xs text-neutral-500">
-        Entra na nota do mês pela data da entrega, a não ser que o mês de
-        cobrança esteja preenchido (material feito num mês e pago no seguinte),
-        e só quando o card estiver numa coluna marcada como &quot;entra na
-        nota&quot;. Com produto personalizado, é o nome dele que vai na nota; o
-        catálogo não muda.
-      </p>
     </div>
   );
 }
@@ -517,7 +576,32 @@ export function BacklogCardDrawer({
 }) {
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
-  const [tab, setTab] = useState<"entrega" | "instagram">("entrega");
+  const [tab, setTab] = useState<"entrega" | "financeiro" | "instagram">("entrega");
+  const invalidSeen = useRef(false);
+  const [money, setMoney] = useState<{ cents: number; incluso: boolean; lines: string[] }>({ cents: 0, incluso: false, lines: [] });
+  const onTotal = useCallback((cents: number, incluso: boolean, lines: string[]) => setMoney({ cents, incluso, lines }), []);
+  const STEPS = [
+    ["entrega", "Dados da entrega"],
+    ["financeiro", "Financeiro"],
+    ["instagram", "Instagram"],
+  ] as const;
+
+  /** Painel em que um campo está; os painéis escondidos não mostram o aviso do navegador. */
+  function showInvalid(field: HTMLElement) {
+    const panel = field.closest<HTMLElement>('[role="tabpanel"]')?.id.replace("backlog-panel-", "");
+    if (panel === "entrega" || panel === "financeiro" || panel === "instagram") flushSync(() => setTab(panel));
+    (field as HTMLInputElement).reportValidity?.();
+  }
+
+  /** Avançar só depois que os campos da etapa atual estão válidos. */
+  function goTo(next: (typeof STEPS)[number][0]) {
+    const order = STEPS.map(([id]) => id);
+    if (order.indexOf(next) > order.indexOf(tab)) {
+      const bad = document.querySelector<HTMLElement>(`#backlog-panel-${tab} :invalid`);
+      if (bad) return showInvalid(bad);
+    }
+    setTab(next);
+  }
   // Formato, agendamento e data moram aqui porque as duas abas leem os mesmos.
   const [format, setFormat] = useState<string>(card.format);
   const [clientId, setClientId] = useState<string>(card.client_id ?? "none");
@@ -580,7 +664,29 @@ export function BacklogCardDrawer({
     </div>
   );
 
-  const formatField = (
+  const formatField = showBilling ? (
+    <div>
+      <label className={labelClass} htmlFor="backlog-format">
+        Formato
+      </label>
+      {/* Escolhe da lista ou escreve (planejamento, motion...); o servidor
+          traduz "Vídeo" para reel e o resto vira "outro". */}
+      <input
+        id="backlog-format"
+        name="format_text"
+        list="formatos-entrega"
+        required
+        defaultValue={formatLabel(card, true)}
+        placeholder="Escolha ou escreva"
+        className={inputClass}
+      />
+      <datalist id="formatos-entrega">
+        {[...BACKLOG_FORMATS.map((f) => ENTREGA_FORMAT_LABELS[f]), "Planejamento", "Institucional", "Motion"].map((label) => (
+          <option key={label} value={label} />
+        ))}
+      </datalist>
+    </div>
+  ) : (
     <div>
       <label className={labelClass} htmlFor="backlog-format">
         Formato
@@ -597,20 +703,7 @@ export function BacklogCardDrawer({
             {BACKLOG_FORMAT_LABELS[format]}
           </option>
         ))}
-        {/* Planejamento, institucional, motion...: só nas entregas de cliente. */}
-        {showBilling ? <option value="outro">Outro (escrever)</option> : null}
       </select>
-      {format === "outro" ? (
-        <input
-          name="format_custom"
-          aria-label="Nome do formato"
-          defaultValue={card.format_custom ?? ""}
-          placeholder="Ex.: Planejamento, Institucional"
-          required
-          autoFocus={card.format !== "outro"}
-          className={`mt-2 ${inputClass}`}
-        />
-      ) : null}
     </div>
   );
 
@@ -787,7 +880,8 @@ export function BacklogCardDrawer({
     </div>
   );
 
-  const igAccount = clients.find((c) => c.id === card.client_id)?.instagram ?? null;
+  // Pelo cliente escolhido agora, não pelo gravado: libera o Instagram sem salvar e reabrir.
+  const igAccount = clients.find((c) => c.id === clientId)?.instagram ?? null;
   const postFields = (
     <>
       {captionField}
@@ -841,50 +935,40 @@ export function BacklogCardDrawer({
     >
       {/* Mesmo formato do painel de visualização: centrado, com folga nas
           bordas e miolo rolando por dentro. */}
-      <DialogContent className="grid max-h-[calc(100dvh-6rem)] w-[calc(100%-3rem)] max-w-4xl grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-5 sm:max-w-4xl">
+      <DialogContent className={`grid max-h-[calc(100dvh-6rem)] ${showBilling ? "h-[calc(100dvh-6rem)]" : ""} w-[calc(100%-3rem)] max-w-4xl grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-5 sm:max-w-4xl`}>
         <DialogHeader>
           <DialogTitle className={showBilling ? "sr-only" : "text-base"}>
             {showBilling ? "Editar entrega" : "Editar material"}
           </DialogTitle>
           {showBilling ? (
-            <div role="tablist" aria-label="Seções do card" className="flex gap-1 border-b border-neutral-200">
-              {(
-                [
-                  ["entrega", "Editar entrega"],
-                  ["instagram", "Publicar no Instagram"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  id={`backlog-tab-${id}`}
-                  aria-selected={tab === id}
-                  aria-controls={`backlog-panel-${id}`}
-                  tabIndex={tab === id ? 0 : -1}
-                  onClick={() => setTab(id)}
-                  onKeyDown={(event) => {
-                    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-                      event.preventDefault();
-                      const next = id === "entrega" ? "instagram" : "entrega";
-                      setTab(next);
-                      document.getElementById(`backlog-tab-${next}`)?.focus();
-                    }
-                  }}
-                  className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium sm:text-base pointer-coarse:min-h-11 ${
-                    tab === id
-                      ? "border-neutral-900 text-neutral-900"
-                      : "border-transparent text-neutral-500 hover:text-neutral-800"
-                  }`}
-                >
-                  {label}
-                  {id === "instagram" && card.ig_status === "agendado" ? (
+            <div role="tablist" aria-label="Etapas da entrega" className="flex items-center gap-2 border-b border-neutral-200 pb-3">
+              {STEPS.map(([id, label], index) => (
+                <div key={id} className="flex items-center gap-2">
+                  {index > 0 ? <span aria-hidden className="h-px w-6 bg-neutral-300 sm:w-10" /> : null}
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`backlog-tab-${id}`}
+                    aria-selected={tab === id}
+                    aria-controls={`backlog-panel-${id}`}
+                    onClick={() => goTo(id)}
+                    className={`flex items-center gap-2 rounded-md px-1.5 py-1 text-sm pointer-coarse:min-h-11 ${
+                      tab === id ? "font-medium text-neutral-900" : "text-neutral-500 hover:text-neutral-800"
+                    }`}
+                  >
                     <span
-                      className="ml-2 inline-block h-2 w-2 rounded-full bg-emerald-500 align-middle"
-                      title="Agendado"
-                    />
-                  ) : null}
-                </button>
+                      className={`grid size-6 place-items-center rounded-full border text-xs font-medium ${
+                        tab === id ? "border-transparent bg-(--tatu-ink) text-white" : "border-neutral-300"
+                      }`}
+                    >
+                      {index + 1}
+                    </span>
+                    {label}
+                    {id === "instagram" && card.ig_status === "agendado" ? (
+                      <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" title="Agendado" />
+                    ) : null}
+                  </button>
+                </div>
               ))}
             </div>
           ) : null}
@@ -894,6 +978,15 @@ export function BacklogCardDrawer({
           id="backlog-card-form"
           ref={formRef}
           onSubmit={handleSubmit}
+          onInvalidCapture={(event) => {
+            // Campo obrigatório vazio numa etapa escondida: abre a etapa e mostra o aviso.
+            event.preventDefault();
+            // O navegador avisa de todos os campos inválidos; só o primeiro interessa.
+            if (invalidSeen.current) return;
+            invalidSeen.current = true;
+            setTimeout(() => (invalidSeen.current = false));
+            showInvalid(event.target as HTMLElement);
+          }}
           className="grid min-h-0 content-start gap-5 overflow-y-auto sm:grid-cols-[1fr_20rem] sm:content-stretch sm:overflow-hidden"
         >
           <input type="hidden" name="id" value={card.id} />
@@ -909,7 +1002,7 @@ export function BacklogCardDrawer({
                   className={tab === "instagram" ? "flex flex-col gap-4" : "hidden"}
                 >
                   <BacklogInstagramTab
-                    card={card}
+                    card={{ ...card, client_id: clientId === "none" ? null : clientId }}
                     account={igAccount}
                     format={format}
                     onFormat={setFormat}
@@ -930,33 +1023,18 @@ export function BacklogCardDrawer({
                   hidden={tab !== "entrega"}
                   className={tab === "entrega" ? "flex flex-col gap-4" : "hidden"}
                 >
+                <p className="text-xs font-medium text-neutral-500">Quem e o quê</p>
                 {titleField}
                 <div className="grid grid-cols-2 gap-3">
                   {clientField}
-                  {guideField}
-                </div>
-                {/* Fora da seção do Instagram: escondido ali, o card ficava
-                    "Reel" por padrão e o portal mostrava o formato errado. */}
-                <div className="grid grid-cols-2 gap-3">
                   {formatField}
-                  {showBilling ? (
-                    <div>
-                      <label className={labelClass} htmlFor="backlog-custom-service">
-                        Serviço
-                      </label>
-                      <input
-                        id="backlog-custom-service"
-                        name="custom_service"
-                        defaultValue={card.custom_service ?? ""}
-                        placeholder="Ex.: planejamento, motion"
-                        className={inputClass}
-                      />
-                    </div>
-                  ) : null}
                 </div>
-                {assigneesField}
+                <div className="grid grid-cols-2 gap-3">
+                  {guideField}
+                  {assigneesField}
+                </div>
 
-                {/* Captação antes da entrega: é a ordem em que acontece. */}
+                <p className="mt-1 text-xs font-medium text-neutral-500">Quando</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={labelClass} htmlFor="backlog-capture-date">
@@ -1010,14 +1088,29 @@ export function BacklogCardDrawer({
                   </div>
                 </div>
 
-                {driveField}
-                {backupField}
+                <p className="mt-1 text-xs font-medium text-neutral-500">Material</p>
+                <div className="grid grid-cols-2 gap-3">
+                  {driveField}
+                  {backupField}
+                </div>
 
-                <BillingFields card={card} services={services} />
-
-                {clientPlanField}
-                {descriptionField}
-                {whatsappField}
+                <details className="rounded-md border border-neutral-200 px-3 py-2">
+                  <summary className="cursor-pointer text-sm font-medium text-neutral-700">Mais detalhes</summary>
+                  <div className="mt-3 flex flex-col gap-4">
+                    {clientPlanField}
+                    {descriptionField}
+                    {whatsappField}
+                  </div>
+                </details>
+                </div>
+                <div
+                  role="tabpanel"
+                  id="backlog-panel-financeiro"
+                  aria-labelledby="backlog-tab-financeiro"
+                  hidden={tab !== "financeiro"}
+                  className={tab === "financeiro" ? "flex flex-col gap-4" : "hidden"}
+                >
+                  <BillingFields card={card} services={services} onTotal={onTotal} />
                 </div>
               </>
             ) : (
@@ -1070,6 +1163,24 @@ export function BacklogCardDrawer({
 
           {/* Coluna da direita: checklist, atividade e comentários. */}
           <div className="flex flex-col gap-4 border-neutral-200 sm:min-h-0 sm:overflow-y-auto sm:border-l sm:pl-5">
+            {showBilling ? (
+              <div className="rounded-md bg-neutral-50 px-3 py-2.5">
+                <p className="text-xs text-neutral-500">Total desta entrega</p>
+                <p className={`text-lg font-semibold tabular-nums ${money.incluso ? "text-emerald-700" : "text-neutral-900"}`}>
+                  {money.incluso ? "Incluso no contrato" : formatBRL(money.cents)}
+                </p>
+                <p className="mt-2 text-xs text-neutral-500">O que está sendo entregue</p>
+                {money.lines.length ? (
+                  <ul className="mt-0.5 text-sm text-neutral-800">
+                    {money.lines.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-0.5 text-sm text-neutral-400">Preencha os itens no Financeiro.</p>
+                )}
+              </div>
+            ) : null}
             <ChecklistSection
               cardId={card.id}
               items={checklist.filter((item) => item.card_id === card.id)}
@@ -1106,14 +1217,36 @@ export function BacklogCardDrawer({
             >
               Fechar
             </button>
-            <button
-              type="submit"
-              form="backlog-card-form"
-              disabled={pending}
-              className="rounded-md bg-(--tatu-ink) px-4 py-2 text-sm font-medium text-white hover:bg-(--tatu-ink)/90 disabled:opacity-50"
-            >
-              {pending ? "Salvando..." : "Salvar"}
-            </button>
+            {showBilling && tab !== "entrega" ? (
+              <button
+                type="button"
+                onClick={() => goTo(tab === "instagram" ? "financeiro" : "entrega")}
+                disabled={pending}
+                className="rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+              >
+                ← Voltar
+              </button>
+            ) : null}
+            {showBilling && tab === "entrega" ? (
+              <button
+                key="next"
+                type="button"
+                onClick={() => goTo("financeiro")}
+                className="rounded-md bg-(--tatu-ink) px-4 py-2 text-sm font-medium text-white hover:bg-(--tatu-ink)/90"
+              >
+                Próximo: Financeiro →
+              </button>
+            ) : (
+              <button
+                key="save"
+                type="submit"
+                form="backlog-card-form"
+                disabled={pending}
+                className="rounded-md bg-(--tatu-ink) px-4 py-2 text-sm font-medium text-white hover:bg-(--tatu-ink)/90 disabled:opacity-50"
+              >
+                {pending ? "Salvando..." : "Salvar"}
+              </button>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>

@@ -71,8 +71,8 @@ export async function ensureMensalidades(mes: string) {
   return criados;
 }
 
-const SLOT_FIELDS = "id, client_id, service_id, format, post_date, created_at, contract_type, column_id, mensalidade_mes, unit_price_cents, custom_service, format_custom";
-type SlotCard = Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes" | "unit_price_cents" | "custom_service" | "format_custom">;
+const SLOT_FIELDS = "id, client_id, service_id, format, post_date, created_at, contract_type, column_id, mensalidade_mes, unit_price_cents, custom_service, format_custom, items";
+type SlotCard = Pick<BacklogCard, "id" | "client_id" | "service_id" | "format" | "post_date" | "created_at" | "contract_type" | "column_id" | "mensalidade_mes" | "unit_price_cents" | "custom_service" | "format_custom" | "items">;
 
 /**
  * Peça de cliente com contrato fixo, dentro da cota do mês: já está paga pela
@@ -105,6 +105,11 @@ export async function zeraSeIncluso(cardId: string) {
   if (outErr) throw outErr;
   if (!inclusoNoContrato(quotaSlotForCard(quotas, (outros ?? []) as SlotCard[], c))) return;
 
-  const { error: upErr } = await supabase.from("backlog_cards").update({ unit_price_cents: 0 }).eq("id", cardId);
+  const { error: upErr } = await supabase.from("backlog_cards").update({
+      unit_price_cents: 0,
+      // Itens também a zero, senão a tela mostra o preço antigo de cada linha.
+      ...(c.items?.length ? { items: c.items.map((item) => ({ ...item, unit_price_cents: 0 })) } : {}),
+    })
+    .eq("id", cardId);
   if (upErr) throw upErr;
 }

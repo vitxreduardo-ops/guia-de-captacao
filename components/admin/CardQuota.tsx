@@ -29,8 +29,11 @@ export function CardQuota({
   const slot = quotaSlotForCard(quotas, boardCards, { ...card, client_id: clientId, format }, billable);
   if (!slot) return null;
 
-  const over = slot.nth > slot.qty;
-  const last = slot.nth === slot.qty;
+  // Card com 3 vídeos ocupa 3 posições: da nth até end.
+  const end = slot.nth + (slot.size ?? 1) - 1;
+  const pos = end > slot.nth ? `${slot.nth}ª a ${end}ª` : `${slot.nth}ª`;
+  const over = end > slot.qty;
+  const last = end === slot.qty;
   return (
     <div
       role="status"
@@ -41,10 +44,10 @@ export function CardQuota({
       <p>
         {QUOTA_ITEM_LABELS[slot.item] ?? (slot.item.startsWith("t:") ? slot.item.slice(2) : "Serviço")} do mês:{" "}
         {over
-          ? `esta é a ${slot.nth}ª e a cota é ${slot.qty}. Passa da cota (+${slot.nth - slot.qty} extra).`
+          ? `${end > slot.nth ? "estas são" : "esta é"} a ${pos} e a cota é ${slot.qty}. Passa da cota (+${end - Math.max(slot.nth - 1, slot.qty)} extra).`
           : last
-            ? `${slot.nth} de ${slot.qty}. Esta é a última da cota.`
-            : `${slot.nth} de ${slot.qty}. Faltam ${slot.qty - slot.nth} depois desta.`}
+            ? `${pos} de ${slot.qty}. Fecha a cota.`
+            : `${pos} de ${slot.qty}. Faltam ${slot.qty - end} depois.`}
       </p>
       <QuotaBar done={slot.done} pending={slot.pending} qty={slot.qty} />
     </div>

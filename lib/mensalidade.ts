@@ -38,7 +38,7 @@ export function contratosDoMes(contratos: ContratoFixo[], mes: string) {
 
 /** Dentro da cota do contrato fixo: a peça já está paga pela mensalidade. */
 export function inclusoNoContrato(slot: QuotaSlot | null) {
-  return !!slot && slot.nth <= slot.qty;
+  return !!slot && slot.nth + (slot.size ?? 1) - 1 <= slot.qty;
 }
 
 /** Card sem valor porque a mensalidade do contrato já cobre: mostra o selo "Incluso no contrato". */

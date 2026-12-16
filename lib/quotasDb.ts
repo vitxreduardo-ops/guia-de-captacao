@@ -53,7 +53,7 @@ export async function getQuotaOverview(
   const { data: cardRows } = withQuota.length
     ? await supabase
         .from("backlog_cards")
-        .select("client_id, service_id, format, post_date, created_at, contract_type, column_id, mensalidade_mes, custom_service, format_custom")
+        .select("client_id, service_id, format, post_date, created_at, contract_type, column_id, mensalidade_mes, custom_service, format_custom, items")
         .in("client_id", withQuota.map((client) => client.id))
         .in("column_id", columns.map((column) => column.id))
     : { data: [] };
