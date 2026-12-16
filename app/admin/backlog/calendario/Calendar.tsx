@@ -34,6 +34,7 @@ import {
 } from "@/lib/calendarStyle";
 import {
   BACKLOG_FORMAT_LABELS,
+  formatLabel,
   DEFAULT_DURATION_MINUTES,
   EMPTY_BACKLOG_FILTER,
   filterBacklogCards,
@@ -225,7 +226,7 @@ function CardChip({
             {time ? ` ${time}` : ""}
           </span>
         ) : (
-          BACKLOG_FORMAT_LABELS[card.format]
+          formatLabel(card)
         )}
         {clientName ? ` · ${clientName}` : ""}
         {assigneeName ? ` · @${assigneeName}` : ""}

@@ -8,6 +8,7 @@ import {
 } from "@/lib/userCalendars";
 import {
   BACKLOG_FORMAT_LABELS,
+  formatLabel,
   type BacklogFormat,
 } from "@/lib/backlogTypes";
 
@@ -118,7 +119,7 @@ function buildEventBody(card: SyncableCard, kind: EventKind) {
   const captacao = kind === "captacao";
   const postDate = dateOf(card, kind)!;
   const time = captacao ? card.capture_time : card.post_time;
-  const format = BACKLOG_FORMAT_LABELS[card.format] ?? card.format;
+  const format = formatLabel(card);
 
   // A legenda é o que interessa na hora de postar; a descrição interna vem
   // depois só como contexto. Captação não tem legenda: só a descrição.

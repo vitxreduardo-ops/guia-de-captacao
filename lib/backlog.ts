@@ -353,6 +353,7 @@ export interface BacklogCardInput {
   /** Só vem do formulário do quadro de entregas; ausente = não mexe. */
   client_plan?: string;
   format: BacklogFormat;
+  format_custom?: string | null;
   client_id: string | null;
   guide_id: string | null;
   assignee_ids: string[];
@@ -388,6 +389,8 @@ export function readBacklogCardInput(formData: FormData): BacklogCardInput {
     description: String(formData.get("description") ?? "").trim(),
     client_plan: formData.has("client_plan") ? String(formData.get("client_plan")).trim() : undefined,
     format: normalizeBacklogFormat(formData.get("format")),
+    format_custom:
+      normalizeBacklogFormat(formData.get("format")) === "outro" ? normalizeText(formData.get("format_custom")) : null,
     client_id: normalizeUuid(formData.get("client_id")),
     guide_id: normalizeUuid(formData.get("guide_id")),
     assignee_ids: formData
@@ -458,6 +461,7 @@ export async function createBacklogCard(
       description: fields.description ?? "",
       client_plan: fields.client_plan ?? "",
       format: fields.format ?? "reel",
+      format_custom: fields.format_custom ?? null,
       client_id: fields.client_id ?? null,
       guide_id: fields.guide_id ?? null,
 
@@ -605,6 +609,7 @@ export async function updateBacklogCard(id: string, fields: BacklogCardInput) {
       description: fields.description,
       client_plan: fields.client_plan,
       format: fields.format,
+      format_custom: fields.format_custom ?? null,
       client_id: fields.client_id,
       guide_id: fields.guide_id,
 

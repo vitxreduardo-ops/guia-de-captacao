@@ -52,6 +52,7 @@ import {
 import {
   BACKLOG_COLUMN_COLORS,
   BACKLOG_FORMAT_LABELS,
+  formatLabel,
   BACKLOG_QUICKS,
   EMPTY_BACKLOG_FILTER,
   checklistProgress,
@@ -330,7 +331,7 @@ function CardBody({
           }`}
         >
           <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] text-neutral-600">
-            {BACKLOG_FORMAT_LABELS[card.format]}
+            {formatLabel(card)}
           </span>
           {card.contract_type === "mensal" && card.unit_price_cents === 0 && !card.mensalidade_mes ? (
             <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700">Incluso</span>
