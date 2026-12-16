@@ -331,7 +331,7 @@ function CardBody({
           }`}
         >
           <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] text-neutral-600">
-            {formatLabel(card)}
+            {formatLabel(card, compact)}
           </span>
           {card.contract_type === "mensal" && card.unit_price_cents === 0 && !card.mensalidade_mes ? (
             <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700">Incluso</span>
@@ -613,7 +613,7 @@ function BoardSettingsMenu({
 
 // ---------------------------------------------------------------- coluna
 
-function QuickAddCard({ columnId }: { columnId: string }) {
+function QuickAddCard({ columnId, onCreated }: { columnId: string; onCreated: (id: string) => void }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
   const nouns = useContext(BoardNounsContext);
@@ -624,10 +624,12 @@ function QuickAddCard({ columnId }: { columnId: string }) {
       onSubmit={(event) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
-        if (!String(formData.get("title") ?? "").trim()) return;
+        // Sem nome também cria: a janela de edição abre na hora para preencher.
+        if (!String(formData.get("title") ?? "").trim()) formData.set("title", nouns.novo);
         startTransition(async () => {
-          await createBacklogCardAction(formData);
+          const id = await createBacklogCardAction(formData);
           formRef.current?.reset();
+          onCreated(id);
         });
       }}
       className="mt-2 flex gap-1"
@@ -811,6 +813,7 @@ function SortableColumn({
   checklistItems,
   draggable,
   onOpenCard,
+  onEditCard,
   onDuplicateCard,
 }: {
   column: BacklogColumn;
@@ -822,6 +825,8 @@ function SortableColumn({
   checklistItems: BacklogChecklistItem[];
   draggable: boolean;
   onOpenCard: (id: string) => void;
+  /** Card recém-criado abre direto na edição. */
+  onEditCard: (id: string) => void;
   onDuplicateCard: (id: string) => void;
 }) {
   const nouns = useContext(BoardNounsContext);
@@ -978,7 +983,7 @@ function SortableColumn({
         </SortableContext>
       </div>
 
-      <QuickAddCard columnId={column.id} />
+      <QuickAddCard columnId={column.id} onCreated={onEditCard} />
     </div>
   );
 }
@@ -1308,6 +1313,7 @@ export function KanbanBoard({
                   checklistItems={board.checklist}
                   draggable={!filtering}
                   onOpenCard={setOpenCardId}
+                  onEditCard={setEditingCardId}
                   onDuplicateCard={handleDuplicate}
                 />
               ))}

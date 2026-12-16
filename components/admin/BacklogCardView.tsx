@@ -157,7 +157,7 @@ export function BacklogCardView({
               {columnName}
             </span>
             <span aria-hidden>·</span>
-            <span>{formatLabel(card)}</span>
+            <span>{formatLabel(card, showBilling)}</span>
             {card.approved_at ? (
               <>
                 <span aria-hidden>·</span>
@@ -208,7 +208,7 @@ export function BacklogCardView({
             {card.backup_location ?? "—"}
           </Field>
 
-          {card.custom_service ? (
+          {card.custom_service && !((card.items?.length ?? 0) > 1) ? (
             <Field label="Serviço">{card.custom_service}</Field>
           ) : null}
 
@@ -217,6 +217,15 @@ export function BacklogCardView({
               <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700">
                 Incluso no contrato
               </span>
+            </Field>
+          ) : (card.items?.length ?? 0) > 1 ? (
+            <Field label="Cobrança" numeric>
+              {card.items!.map((item, i) => (
+                <span key={i} className="block">
+                  {item.quantity} × {item.name || "Item"} · {formatBRL(item.unit_price_cents ?? 0)}
+                </span>
+              ))}
+              <strong className="block">Total {formatBRL(card.unit_price_cents ?? 0)}</strong>
             </Field>
           ) : card.unit_price_cents !== null ? (
             <Field label="Cobrança" numeric>

@@ -226,7 +226,7 @@ function CardChip({
             {time ? ` ${time}` : ""}
           </span>
         ) : (
-          formatLabel(card)
+          formatLabel(card, event.labelled)
         )}
         {clientName ? ` · ${clientName}` : ""}
         {assigneeName ? ` · @${assigneeName}` : ""}

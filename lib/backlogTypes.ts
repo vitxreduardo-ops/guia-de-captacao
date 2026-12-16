@@ -20,8 +20,25 @@ export const BACKLOG_FORMAT_LABELS: Record<BacklogFormat, string> = {
 };
 
 /** Nome do formato do card; no "Outro", o que foi escrito. */
-export function formatLabel(card: { format: BacklogFormat; format_custom?: string | null }) {
-  return card.format === "outro" ? card.format_custom?.trim() || "Outro" : BACKLOG_FORMAT_LABELS[card.format];
+/** Nas entregas de cliente o "reel" se chama Vídeo; o backlog da Tatu segue com Reel. */
+export const ENTREGA_FORMAT_LABELS: Record<BacklogFormat, string> = { ...BACKLOG_FORMAT_LABELS, reel: "Vídeo" };
+
+export function formatLabel(card: { format: BacklogFormat; format_custom?: string | null }, entregas = false) {
+  if (card.format === "outro") return card.format_custom?.trim() || "Outro";
+  return (entregas ? ENTREGA_FORMAT_LABELS : BACKLOG_FORMAT_LABELS)[card.format];
+}
+
+/** Formato escrito ou escolhido da lista: "vídeo", "Reels" e "carrossel" viram o formato; o resto vira "outro". */
+export function formatFromText(text: string): { format: BacklogFormat; format_custom: string | null } {
+  const clean = text.trim().replace(/\s+/g, " ");
+  const key = clean.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const aliases: Record<string, (typeof BACKLOG_FORMATS)[number]> = {
+    video: "reel", videos: "reel", reel: "reel", reels: "reel",
+    carrossel: "carrossel", carrosseis: "carrossel", card: "card", cards: "card",
+    foto: "foto", fotos: "foto", story: "story", stories: "story",
+  };
+  if (aliases[key]) return { format: aliases[key], format_custom: null };
+  return clean ? { format: "outro", format_custom: clean } : { format: "reel", format_custom: null };
 }
 
 /** Cores oferecidas na criação/edição de coluna. */
@@ -101,6 +118,8 @@ export interface BacklogCard {
   contract_type: ContractType | null;
   /** Mês (AAAA-MM-01) que este card cobra como mensalidade do contrato fixo. */
   mensalidade_mes?: string | null;
+  /** Itens de cobrança (lib/cardItems); vazio em card antigo de um item só. */
+  items?: import("@/lib/cardItems").CardItem[] | null;
   /** Produto escrito à mão: vale só neste card, não entra no catálogo. */
   custom_service: string | null;
   service_id: string | null;

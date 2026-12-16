@@ -1,8 +1,10 @@
 import "server-only";
+import { cleanCardItems, summarizeCardItems, type CardItem } from "@/lib/cardItems";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
   BACKUP_QUESTION,
   normalizeBacklogFormat,
+  formatFromText,
   parseBacklogTags,
   shouldAskBackupQuestion,
   normalizeBacklogBoard,
@@ -369,6 +371,8 @@ export interface BacklogCardInput {
   tags: string[];
   backup_location: string | null;
   contract_type: ContractType | null;
+  /** undefined = o formulário não tem itens (quadro do Instagram); não mexe. */
+  items?: CardItem[] | null;
   custom_service: string | null;
   service_id: string | null;
   quantity: number;
@@ -384,13 +388,39 @@ export interface BacklogCardInput {
 }
 
 export function readBacklogCardInput(formData: FormData): BacklogCardInput {
+  const incluso = formData.get("contract_type") === "incluso";
+  // Entregas mandam os itens em JSON; o resumo antigo do card sai deles.
+  const money = formData.has("items")
+    ? summarizeCardItems(
+        cleanCardItems(
+          (() => {
+            try {
+              return (JSON.parse(String(formData.get("items"))) as { price?: string }[]).map((item) => ({
+                ...item,
+                unit_price_cents: normalizePrice(item.price),
+              }));
+            } catch {
+              return [];
+            }
+          })()
+        ),
+        incluso
+      )
+    : null;
+  const format = formData.has("format_text")
+    ? formatFromText(String(formData.get("format_text")))
+    : { format: normalizeBacklogFormat(formData.get("format")), format_custom: null as string | null };
   return {
     title: String(formData.get("title") ?? "").trim(),
     description: String(formData.get("description") ?? "").trim(),
     client_plan: formData.has("client_plan") ? String(formData.get("client_plan")).trim() : undefined,
-    format: normalizeBacklogFormat(formData.get("format")),
+    format: format.format,
     format_custom:
-      normalizeBacklogFormat(formData.get("format")) === "outro" ? normalizeText(formData.get("format_custom")) : null,
+      format.format !== "outro"
+        ? null
+        : formData.has("format_text")
+          ? format.format_custom
+          : normalizeText(formData.get("format_custom")),
     client_id: normalizeUuid(formData.get("client_id")),
     guide_id: normalizeUuid(formData.get("guide_id")),
     assignee_ids: formData
@@ -414,11 +444,12 @@ export function readBacklogCardInput(formData: FormData): BacklogCardInput {
     // "Incluso no contrato" é mensal com valor zero: a mensalidade já paga a peça.
     contract_type:
       formData.get("contract_type") === "incluso" ? "mensal" : normalizeContractType(formData.get("contract_type")),
-    custom_service: normalizeText(formData.get("custom_service")),
-    service_id: normalizeUuid(formData.get("service_id")),
-    quantity: normalizeQuantity(formData.get("quantity")),
-    unit_price_cents:
-      formData.get("contract_type") === "incluso" ? 0 : normalizePrice(formData.get("unit_price_cents")),
+    ...(money ?? {
+      custom_service: normalizeText(formData.get("custom_service")),
+      service_id: normalizeUuid(formData.get("service_id")),
+      quantity: normalizeQuantity(formData.get("quantity")),
+      unit_price_cents: incluso ? 0 : normalizePrice(formData.get("unit_price_cents")),
+    }),
     paid_at: normalizeDate(formData.get("paid_at")),
     due_on: formData.has("due_on") ? normalizeDate(formData.get("due_on")) : undefined,
     payment_method: normalizePaymentMethod(formData.get("payment_method")),
@@ -478,6 +509,7 @@ export async function createBacklogCard(
       tags: fields.tags ?? [],
       backup_location: fields.backup_location ?? null,
       contract_type: fields.contract_type ?? null,
+      items: fields.items ?? null,
       custom_service: fields.custom_service ?? null,
       service_id: fields.service_id ?? null,
       quantity: fields.quantity ?? 1,
@@ -626,6 +658,7 @@ export async function updateBacklogCard(id: string, fields: BacklogCardInput) {
       tags: fields.tags,
       backup_location: fields.backup_location,
       contract_type: fields.contract_type,
+      ...(fields.items !== undefined ? { items: fields.items } : {}),
       custom_service: fields.custom_service,
       service_id: fields.service_id,
       quantity: fields.quantity,

@@ -137,7 +137,7 @@ export function BacklogInstagramTab({
         </a>
       ) : (
         <p className="rounded-md border border-dashed border-neutral-300 p-3 text-xs text-neutral-500">
-          Escolha o cliente na aba Editar entrega e salve para publicar no Instagram dele.
+          Escolha o cliente na etapa Dados da entrega para publicar no Instagram dele.
         </p>
       )}
 

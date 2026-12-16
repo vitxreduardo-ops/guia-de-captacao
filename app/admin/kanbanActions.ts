@@ -165,6 +165,7 @@ export async function createBacklogCardAction(formData: FormData) {
   });
   await syncCalendar(card.id);
   revalidateBacklog();
+  return card.id;
 }
 
 export async function updateBacklogCardAction(formData: FormData) {
