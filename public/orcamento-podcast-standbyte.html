@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estúdio de podcast — orçamento de equipamentos</title>
+<meta name="claude:search" content="Orçamento de equipamentos para um estúdio de podcast com várias câmeras, em quatro abas: custo-benefício, intermediário, premium e o que sobra. Cada item é um cartão arredondado com nome, descrição curta, preço, quantidade e link de compra. Visual claro e suave, em creme e verde-escuro, inspirado em interfaces da Apple.">
+<style>
+:root{
+ --bg:#f6efe0;--card:#fffdf8;--ink:#23301a;--ink2:#6b6a55;--line:rgba(35,48,26,.09);
+ --accent:#2f3b1e;--olive:#838059;--chip:#efe8d6;
+ --r-lg:28px;--r-md:22px;--r-sm:14px;
+ --shadow:0 1px 2px rgba(35,48,26,.05),0 8px 24px -12px rgba(35,48,26,.14);
+ --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:22px 0 0;color:var(--ink)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo .i{width:calc(24px*105/45);height:24px}.logo .w{width:calc(24px*227/43);height:24px}
+.who{font-size:.9rem;color:var(--ink2)}
+h1{font:700 clamp(2.4rem,7vw,4rem)/1.03 -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif;letter-spacing:-.035em;margin:44px 0 12px}
+.lead{max-width:52ch;color:var(--ink2);font-size:1.1rem;margin:0 0 28px}
+
+.bar{position:sticky;top:0;z-index:5;padding:12px 0;margin:0 calc(-1*clamp(16px,4vw,32px));padding-left:clamp(16px,4vw,32px);padding-right:clamp(16px,4vw,32px);background:rgba(246,239,224,.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+nav.tabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);padding:4px;background:rgba(35,48,26,.07);border-radius:16px;gap:0}
+nav.tabs .pill{position:absolute;top:4px;bottom:4px;left:4px;border-radius:12px;background:var(--card);box-shadow:0 1px 3px rgba(35,48,26,.14),0 4px 10px -4px rgba(35,48,26,.12);transition:transform .45s var(--ease),width .45s var(--ease);pointer-events:none}
+nav.tabs button{position:relative;z-index:1;font:inherit;cursor:pointer;border:0;background:transparent;color:var(--ink2);padding:9px 8px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:1px;transition:color .2s,transform .12s}
+nav.tabs button:active{transform:scale(.97)}
+nav.tabs button .n{font-weight:600;font-size:.95rem;letter-spacing:-.01em}
+nav.tabs button .t{font-size:.78rem;font-variant-numeric:tabular-nums;opacity:.85}
+nav.tabs button[aria-selected=true]{color:var(--ink)}
+nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.panel{padding:20px 0 8px;outline:none}
+.panel.in{animation:in .5s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.sum{background:var(--accent);color:#fff6e3;border-radius:var(--r-lg);padding:clamp(22px,4vw,34px);display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+.sum p{margin:0;max-width:44ch;color:rgba(255,246,227,.78);font-size:1.02rem}
+.sum .big{text-align:right}
+.sum .v{display:block;font-weight:700;font-size:clamp(2.4rem,6vw,3.6rem);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.sum .l{display:block;margin-top:6px;font-size:.85rem;color:rgba(255,246,227,.65)}
+
+.cat{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:40px 4px 14px}
+.cat h3{margin:0;font-size:1.45rem;font-weight:700;letter-spacing:-.025em}
+.cat span{font-size:.95rem;color:var(--ink2);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+
+.card{background:var(--card);border-radius:var(--r-md);box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;min-width:0;transition:transform .4s var(--ease),box-shadow .4s var(--ease);animation:in .55s var(--ease) both;animation-delay:calc(var(--i,0)*28ms)}
+.card:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(35,48,26,.05),0 18px 34px -14px rgba(35,48,26,.22)}
+.card .st{align-self:flex-start;font-size:.78rem;font-weight:500;color:var(--ink2);background:var(--chip);border-radius:999px;padding:3px 10px;margin-bottom:14px}
+.card h4{margin:0;font-size:1.1rem;font-weight:600;line-height:1.25;letter-spacing:-.015em}
+.card .d{color:var(--ink2);font-size:.95rem;margin-top:2px}
+.card .p{font-weight:700;font-size:1.9rem;letter-spacing:-.03em;line-height:1;margin-top:18px;font-variant-numeric:tabular-nums}
+.card .q{font-size:.88rem;color:var(--ink2);margin-top:6px;font-variant-numeric:tabular-nums}
+.card .q strong{color:var(--ink);font-weight:600}
+.card .nt{font-size:.85rem;color:var(--ink2);margin-top:12px;line-height:1.4}
+.card .lk{margin-top:auto;padding-top:18px}
+.card .lk a{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;font-weight:600;color:var(--accent);background:var(--chip);border-radius:999px;padding:9px 16px;text-decoration:none;transition:transform .15s,background .2s,color .2s}
+.card .lk a:hover{background:var(--accent);color:#fff6e3}
+.card .lk a:active{transform:scale(.96)}
+.card .lk a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card .lk .none{font-size:.88rem;color:var(--ink2)}
+
+footer{margin-top:64px;padding:26px 0 44px;display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;color:var(--ink2);font-size:.88rem}
+footer .logo{color:var(--ink)}footer .logo .i{height:18px;width:calc(18px*105/45)}footer .logo .w{height:18px;width:calc(18px*227/43)}
+
+@media (max-width:640px){
+ .who{display:none}
+ nav.tabs button .n{font-size:.85rem}nav.tabs button .t{font-size:.7rem}
+ .sum .big{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+ .panel.in,.card{animation:none}
+ nav.tabs .pill,.card,.card:hover{transition:none;transform:none}
+}
+@media (prefers-reduced-transparency:reduce){.bar{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media print{.bar{position:static}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tatu-icon" viewBox="0 0 105 45">
+    <path d="M61.7275 44.3775C61.7275 44.5488 61.6581 44.7062 61.544 44.8181C61.4311 44.93 61.2723 45 61.0994 45H51.529C50.3045 45 50.1621 43.938 49.2376 42.8527C45.7875 39.5153 41.8881 38.6328 41.8881 38.6328C41.8881 38.6328 44.1489 36.1137 48.553 35.4796C54.4674 34.6263 56.7882 41.3793 56.7882 41.3793C56.7882 41.3793 56.7871 41.3839 56.7835 41.3921H58.7127C60.3783 41.3921 61.7275 42.7292 61.7275 44.3798V44.3775Z"/>
+    <path d="M77.6569 29.51C76.5747 29.9308 74.2598 31.1373 68.0195 34.6624C64.5635 36.615 61.3558 36.1464 61.3558 36.1464C61.3558 36.1464 67.5313 42.5578 69.9651 44.2353C70.3792 44.5185 71.2743 44.6316 71.7766 44.6316H85.0194C85.1923 44.6316 85.3511 44.5628 85.464 44.4486C85.5769 44.3367 85.6475 44.1805 85.6475 44.008C85.6475 42.3573 83.9113 41.3035 82.2457 41.3035L79.879 41.0202C76.9735 39.0723 75.7678 34.5109 85.4852 32.317H85.4864C87.2649 32.0827 90.3104 31.6992 91.6055 31.6421C93.704 31.5488 99.3596 31.8274 101.037 31.9149C101.433 31.9358 101.828 31.8974 102.212 31.7995C103.052 31.5873 104.406 31.093 104.871 30.0474C105.048 29.6475 105.016 29.1416 104.919 28.687C104.793 28.0995 104.539 27.5469 104.197 27.0503L99.462 20.1808C99.462 20.1808 96.7306 16.7897 95.7708 15.9702C95.1473 15.4352 94.4262 14.9374 93.5511 14.2986C92.9818 13.8836 92.4936 13.7752 92.2124 13.5269C92.1266 13.6983 92.0348 13.8661 91.9384 14.0282C92.0337 13.8661 92.1254 13.6983 92.2124 13.5269C92.2548 13.4441 92.2948 13.3602 92.3336 13.2774C92.4112 13.1107 92.4865 12.9406 92.5548 12.768C92.5559 12.7634 92.5583 12.7587 92.5606 12.7552C92.5947 12.6689 92.6289 12.5827 92.6583 12.4953C92.7218 12.3216 92.7794 12.142 92.8335 11.9625C92.8665 11.8576 92.8959 11.7527 92.9241 11.6454C92.9476 11.5592 92.9688 11.4718 92.99 11.3832C93.03 11.2106 93.0664 11.0369 93.0994 10.8598C93.11 10.8026 93.1194 10.7455 93.1288 10.6884C93.1394 10.6208 93.15 10.5543 93.1594 10.4867C93.1735 10.3923 93.1841 10.2991 93.1947 10.2046C93.2076 10.1032 93.2182 10.003 93.2252 9.90154C93.2347 9.79779 93.2429 9.69638 93.2476 9.59379C93.2535 9.50403 93.257 9.41544 93.2605 9.32451C93.2652 9.20794 93.2664 9.08904 93.2664 8.97014C93.2664 8.76031 93.2605 8.55281 93.2476 8.34648C93.2464 8.29752 93.2429 8.24973 93.2382 8.1996C93.2382 8.18678 93.237 8.17512 93.2346 8.1623C93.2299 8.08886 93.2241 8.01425 93.217 7.94081C93.2158 7.93265 93.2135 7.92566 93.2135 7.9175C93.2029 7.80792 93.1899 7.69835 93.1758 7.5911C93.1653 7.5095 93.1547 7.42673 93.1405 7.34513C93.1347 7.29384 93.1264 7.24372 93.117 7.19359C93.1017 7.10733 93.0864 7.02107 93.0688 6.93597C93.0676 6.92664 93.0653 6.91848 93.0641 6.91149C93.0488 6.82872 93.0312 6.74712 93.0123 6.66669C92.9982 6.59791 92.9818 6.52797 92.9629 6.46036C92.9523 6.41373 92.9418 6.36827 92.9288 6.32164C92.9253 6.31115 92.9229 6.29832 92.9194 6.28783V6.28434C92.8959 6.19458 92.8724 6.10715 92.8465 6.01972C91.8984 2.78836 89.4376 0.486082 86.5486 0.486082C83.6596 0.486082 81.0835 2.89678 80.1871 6.24703C79.2249 5.69449 76.4759 4.26998 70.2262 2.01899C61.991 -0.94891 53.9404 0.237786 53.9404 0.237786C53.9404 0.237786 51.3078 -0.355562 42.3832 3.30128C33.4563 6.95695 30.8049 11.9241 30.8049 11.9241C30.8049 11.9241 27.9206 15.392 25.9445 19.7693C23.8165 24.4834 24.9987 26.1737 23.106 29.0763C20.9311 32.4103 18.3467 34.9422 15.4178 36.6337C6.03559 42.0507 0.152919 40.2031 0 40.1553C0.107043 40.2217 3.59006 42.3433 8.25409 42.3375C12.991 42.3317 14.7555 41.6334 17.9633 40.7428C21.171 39.8522 29.3981 33.625 32.2682 24.2002C33.9903 19.0815 36.4241 15.4492 36.4241 15.4492C36.4241 15.4492 38.6826 10.8213 48.6164 5.19323C56.6859 1.77419 64.5624 2.9504 64.5624 2.9504C64.5624 2.9504 54.8144 4.14875 50.2986 7.29851C50.1351 7.41041 49.9715 7.51999 49.8022 7.62374C46.0803 9.87007 41.9598 13.9023 39.9389 16.5275C37.9333 19.1328 35.6242 24.8168 35.0149 28.2487C34.8326 29.2734 34.3385 31.796 35.9736 32.0676C37.6075 32.3392 43.7289 32.6982 45.1134 32.598C47.766 32.4884 44.7711 28.877 49.414 20.5177C52.1548 15.3699 55.8307 11.9252 58.4432 9.93418C60.143 8.64024 62.0615 7.65871 64.1059 7.02223C66.0974 6.4044 68.7947 5.63154 70.078 5.55577C74.6727 5.28182 76.1818 6.58043 76.1818 6.58043C76.1818 6.58043 65.8869 7.40925 58.5938 14.3336C56.7847 16.053 53.2393 20.8091 51.5243 24.3062C50.9255 25.5279 48.747 31.5593 50.7855 32.8521C53.758 34.7382 61.5499 32.7845 62.7085 31.8764C62.9367 31.6992 66.2598 24.2794 71.0602 20.0024C75.8219 15.7604 82.0645 14.6623 82.0645 14.6623C82.0645 14.6623 84.0301 14.1611 85.1088 14.1599C83.4126 13.4092 82.1951 11.3668 82.1951 8.96781C82.1951 5.92763 84.1442 3.46448 86.5509 3.46448C88.126 3.46448 89.5034 4.51828 90.268 6.09899C90.6503 6.88818 90.9244 7.66104 91.0314 9.14499C91.0397 9.26623 91.0397 9.38746 91.0279 9.5087C90.7903 11.8821 89.3552 13.788 87.5096 14.2217C88.7259 14.4618 90.1081 15.0505 90.8138 15.5203C91.5196 15.9901 94.1239 18.086 95.0991 19.1736C96.4224 20.6494 101.664 27.9969 101.589 28.7278C101.548 29.1195 100.841 29.278 100.191 29.341C99.6561 29.3934 99.1185 29.3794 98.5845 29.3118C96.3448 29.0309 87.5778 27.9619 84.2007 28.0144C83.9772 28.0179 83.7549 28.0389 83.5337 28.0727C82.8291 28.1811 81.1376 28.4469 80.553 28.5867C79.7507 28.7791 77.6569 29.5112 77.6569 29.5112"/>
+    <path d="M92.5783 24.3482C91.362 24.3482 90.3904 23.3014 90.5339 22.0669C90.6421 21.1332 91.4079 20.379 92.3512 20.2787C93.5911 20.147 94.6391 21.1064 94.6391 22.3082C94.6391 23.4343 93.7169 24.3482 92.5794 24.3482H92.5783Z"/>
+    <path d="M41.7327 44.086C41.7327 44.2586 41.6621 44.4148 41.5492 44.5267C41.4339 44.6409 41.2786 44.7097 41.1045 44.7097H28.2358C26.9666 44.7097 25.9397 43.6897 25.9397 42.4342V41.7208C25.9397 41.6066 25.9703 41.4993 26.0267 41.4061C26.0609 41.1123 26.175 40.8186 26.3785 40.5504C26.3785 40.5504 29.6462 34.6974 34.0479 34.9947H45.2204C45.2204 34.9947 41.6692 37.0358 40.6905 38.0803C40.1 38.7086 38.719 41.0972 38.719 41.0972C40.3847 41.0972 41.7339 42.4342 41.7339 44.0849L41.7327 44.086Z"/>
+  </symbol><symbol id="tatu-word" viewBox="0 0 227 43">
+    <path d="M7.248 42.336C4.944 42.336 3.648 41.04 3.648 38.256V14.88H3.312C1.008 14.832 -1.63913e-06 13.632 -1.63913e-06 11.424C-1.63913e-06 9.216 1.296 8.016 3.6 8.016H10.896C13.2 8.016 14.496 9.216 14.496 11.424C14.496 13.632 13.488 14.88 11.184 14.88H10.848V38.256C10.848 41.04 9.552 42.336 7.248 42.336ZM16.7542 42.336C14.3542 42.336 12.9622 40.896 13.2022 37.872L15.2182 13.824C15.5542 10.032 17.8582 8.016 21.2182 8.016C24.5782 8.016 26.8822 10.032 27.2182 13.824L29.2342 37.872C29.4742 40.896 28.1302 42.336 25.7302 42.336C23.2822 42.336 22.0342 40.992 21.9862 38.544L21.8902 35.088H20.5462L20.4502 38.544C20.4022 40.992 19.2022 42.336 16.7542 42.336ZM20.9782 14.592L20.6422 29.424H21.7942L21.4582 14.592C21.4582 14.16 21.3142 14.112 21.2182 14.112C21.1222 14.112 20.9782 14.16 20.9782 14.592ZM35.1855 42.336C32.8815 42.336 31.5855 41.04 31.5855 38.256V14.88H31.2495C28.9455 14.832 27.9375 13.632 27.9375 11.424C27.9375 9.216 29.2335 8.016 31.5375 8.016H38.8335C41.1375 8.016 42.4335 9.216 42.4335 11.424C42.4335 13.632 41.4255 14.88 39.1215 14.88H38.7855V38.256C38.7855 41.04 37.4895 42.336 35.1855 42.336ZM50.8354 7.056C49.6834 7.056 49.0114 6.24 49.2994 4.896L49.5874 3.456C49.9714 1.44 50.6434 -2.86102e-06 52.9954 -2.86102e-06C55.6354 -2.86102e-06 56.3074 2.928 54.0994 5.136L53.4274 5.808C52.4674 6.768 51.8914 7.056 50.8354 7.056ZM51.1234 42.816C46.8994 42.816 43.3954 40.176 43.3954 34.896V12.096C43.3954 9.312 44.6914 8.016 46.9954 8.016C49.2994 8.016 50.5954 9.312 50.5954 12.096V36.336C50.5954 36.96 50.6914 37.344 51.1234 37.344C51.5554 37.344 51.6514 36.96 51.6514 36.336V12.096C51.6514 9.312 52.9474 8.016 55.2514 8.016C57.5554 8.016 58.8514 9.312 58.8514 12.096V34.896C58.8514 40.176 55.3474 42.816 51.1234 42.816ZM73.2229 10.176C73.2229 11.04 72.7909 11.52 71.8309 11.52H68.6629V23.232H71.8309C72.7909 23.232 73.2229 23.76 73.2229 24.672C73.2229 25.488 72.7909 26.064 71.8309 26.064H68.6629V39.696H71.8309C72.7909 39.696 73.2229 40.176 73.2229 40.992C73.2229 41.856 72.7909 42.336 71.8309 42.336H67.5109C66.4069 42.336 65.8309 41.808 65.8309 40.704V10.512C65.8309 9.408 66.4069 8.88 67.5109 8.88H71.8309C72.7909 8.88 73.2229 9.312 73.2229 10.176ZM79.9901 42.48C76.9181 42.48 75.2861 40.56 75.2861 36.816V32.544C75.2861 31.296 75.8141 30.816 76.7261 30.816C77.5901 30.816 78.1181 31.296 78.1181 32.4V37.248C78.1181 39.552 78.6941 40.224 79.9901 40.224C81.1901 40.224 81.8141 39.552 81.8141 37.248V31.872C81.8141 28.176 80.9021 27.456 79.5101 26.352L78.5501 25.584C76.6781 24.048 75.2861 22.608 75.2861 18.336V14.4C75.2861 10.416 77.0621 8.688 79.9901 8.688C83.0621 8.688 84.6461 10.608 84.6461 14.352V17.568C84.6461 18.864 84.1181 19.392 83.2541 19.392C82.3421 19.392 81.8141 18.864 81.8141 17.76V13.968C81.8141 11.664 81.2861 10.944 79.9901 10.944C78.7421 10.944 78.1181 11.664 78.1181 13.968V17.856C78.1181 21.504 79.1261 22.176 80.4701 23.328L81.4301 24.096C83.3501 25.68 84.6461 27.12 84.6461 31.488V36.72C84.6461 40.752 82.9181 42.48 79.9901 42.48ZM90.3536 42.336C89.4416 42.336 88.9136 41.808 88.9136 40.704V11.52H86.5616C85.6496 11.472 85.2176 11.04 85.2176 10.176C85.2176 9.36 85.6976 8.88 86.6576 8.88H94.0016C95.0096 8.88 95.4896 9.36 95.4896 10.176C95.4896 11.04 95.0576 11.52 94.1456 11.52H91.7936V40.704C91.7936 41.808 91.2656 42.336 90.3536 42.336ZM100.997 7.056C100.469 7.056 100.037 6.672 100.277 5.904L101.141 3.456C101.381 2.544 101.669 1.92 102.725 1.92C103.685 1.92 104.021 2.88 103.445 3.792L102.101 6.336C101.813 6.864 101.477 7.056 100.997 7.056ZM101.285 42.672C98.3569 42.672 96.5809 40.848 96.5809 36.96V10.464C96.5809 9.36 97.1089 8.88 97.9729 8.88C98.8849 8.88 99.4129 9.36 99.4129 10.464V37.392C99.4129 39.696 100.085 40.416 101.285 40.416C102.629 40.416 103.205 39.552 103.205 37.392V10.464C103.205 9.36 103.733 8.88 104.597 8.88C105.461 8.88 105.989 9.36 105.989 10.464V36.96C105.989 40.8 104.213 42.672 101.285 42.672ZM114.742 8.88C117.718 8.88 119.206 10.704 119.206 14.544V36.624C119.206 40.464 117.718 42.336 114.742 42.336H111.526C110.422 42.336 109.846 41.808 109.846 40.704V10.512C109.846 9.408 110.422 8.88 111.526 8.88H114.742ZM116.374 37.008V14.208C116.374 11.904 115.798 11.184 114.502 11.184H112.678V39.984H114.502C115.846 39.984 116.374 39.216 116.374 37.008ZM124.131 42.336C123.267 42.336 122.739 41.808 122.739 40.704V10.464C122.739 9.36 123.267 8.88 124.131 8.88C125.043 8.88 125.571 9.36 125.571 10.464V40.704C125.571 41.808 125.043 42.336 124.131 42.336ZM133.76 42.48C130.784 42.48 129.056 40.608 129.056 36.192V15.024C129.056 10.56 130.784 8.688 133.76 8.688C136.736 8.688 138.512 10.56 138.512 15.024V36.192C138.512 40.608 136.736 42.48 133.76 42.48ZM133.76 40.224C135.104 40.224 135.632 39.456 135.632 36.912V14.304C135.632 11.664 135.056 10.944 133.76 10.944C132.56 10.944 131.888 11.664 131.888 14.304V36.912C131.888 39.552 132.56 40.224 133.76 40.224ZM150.635 42.48C147.755 42.48 145.931 40.656 145.931 36.528V14.688C145.931 10.512 147.755 8.688 150.635 8.688C153.467 8.688 155.291 10.512 155.291 14.4V19.488C155.291 20.592 154.763 21.12 153.851 21.12C152.987 21.12 152.459 20.592 152.459 19.488V13.968C152.459 11.664 151.787 10.944 150.635 10.944C149.483 10.944 148.763 11.664 148.763 13.968V37.248C148.763 39.552 149.483 40.224 150.635 40.224C151.883 40.224 152.459 39.456 152.459 37.248V30C152.459 28.896 152.987 28.368 153.851 28.368C154.763 28.368 155.291 28.896 155.291 30V36.816C155.291 40.656 153.467 42.48 150.635 42.48ZM159.942 42.336C159.078 42.336 158.55 41.808 158.55 40.704V10.512C158.55 9.408 159.126 8.88 160.23 8.88H163.302C166.422 8.88 167.91 10.704 167.91 14.544V21.552C167.91 24.24 167.094 25.776 165.558 26.448C166.95 27.216 167.766 28.8 167.766 31.44V40.704C167.766 41.808 167.238 42.336 166.326 42.336C165.414 42.336 164.886 41.808 164.886 40.704V30.576C164.886 28.368 164.358 27.552 162.87 27.552H161.382V40.704C161.382 41.808 160.854 42.336 159.942 42.336ZM161.382 25.296H163.014C164.55 25.296 165.078 24.48 165.078 22.272V14.208C165.078 11.904 164.502 11.184 162.966 11.184H161.382V25.296ZM172.834 42.336C171.97 42.336 171.442 41.808 171.442 40.704V10.464C171.442 9.36 171.97 8.88 172.834 8.88C173.746 8.88 174.274 9.36 174.274 10.464V40.704C174.274 41.808 173.746 42.336 172.834 42.336ZM178.349 42.336C177.389 42.336 176.861 41.712 177.005 40.512L179.549 11.52C179.741 9.696 180.797 8.88 182.189 8.88C183.629 8.88 184.685 9.696 184.829 11.52L187.421 40.512C187.517 41.712 186.989 42.336 186.077 42.336C185.117 42.336 184.637 41.856 184.589 40.8L184.061 33.744H180.317L179.837 40.8C179.789 41.856 179.309 42.336 178.349 42.336ZM181.901 11.568L180.509 31.44H183.917L182.477 11.568C182.429 11.232 182.285 11.184 182.189 11.184C182.093 11.184 181.949 11.232 181.901 11.568ZM192.4 42.336C191.488 42.336 190.96 41.808 190.96 40.704V11.52H188.608C187.696 11.472 187.264 11.04 187.264 10.176C187.264 9.36 187.744 8.88 188.704 8.88H196.048C197.056 8.88 197.536 9.36 197.536 10.176C197.536 11.04 197.104 11.52 196.192 11.52H193.84V40.704C193.84 41.808 193.312 42.336 192.4 42.336ZM200.35 42.336C199.486 42.336 198.958 41.808 198.958 40.704V10.464C198.958 9.36 199.486 8.88 200.35 8.88C201.262 8.88 201.79 9.36 201.79 10.464V40.704C201.79 41.808 201.262 42.336 200.35 42.336ZM209.553 42.336C208.065 42.336 207.105 41.52 206.913 39.696L204.129 10.752C204.033 9.456 204.561 8.88 205.473 8.88C206.385 8.88 206.961 9.312 207.009 10.608L209.361 39.696C209.361 39.984 209.457 40.032 209.553 40.032C209.649 40.032 209.793 39.984 209.793 39.696L212.145 10.608C212.193 9.312 212.721 8.88 213.633 8.88C214.593 8.88 215.121 9.456 214.977 10.752L212.193 39.696C212.049 41.52 211.089 42.336 209.553 42.336ZM222.12 42.48C219.144 42.48 217.416 40.608 217.416 36.192V15.024C217.416 10.56 219.144 8.688 222.12 8.688C225.096 8.688 226.872 10.56 226.872 15.024V36.192C226.872 40.608 225.096 42.48 222.12 42.48ZM222.12 40.224C223.464 40.224 223.992 39.456 223.992 36.912V14.304C223.992 11.664 223.416 10.944 222.12 10.944C220.92 10.944 220.248 11.664 220.248 14.304V36.912C220.248 39.552 220.92 40.224 222.12 40.224Z"/>
+  </symbol></svg>
+<div class="wrap">
+ <header class="top">
+  <div class="logo" role="img" aria-label="Tatu Estúdio Criativo">
+   <svg class="i" fill="currentColor"><use href="#tatu-icon"/></svg>
+   <svg class="w" fill="currentColor"><use href="#tatu-word"/></svg>
+  </div>
+  <span class="who">Orçamento para a Standbyte</span>
+ </header>
+ <h1>Estúdio de podcast</h1>
+ <p class="lead">Três opções de equipamento para o podcast multicâmera, com preço, quantidade e link de cada item. Preços à vista, levantados entre 14 e 18/12/2026.</p>
+ <div class="bar">
+  <nav class="tabs" role="tablist" id="tabs" aria-label="Opções de orçamento"><span class="pill" id="pill"></span></nav>
+ </div>
+ <main class="panel" id="panel" role="tabpanel" tabindex="-1"></main>
+ <footer>
+  <div class="logo" role="img" aria-label="Tatu Estúdio Criativo">
+   <svg class="i" fill="currentColor"><use href="#tatu-icon"/></svg>
+   <svg class="w" fill="currentColor"><use href="#tatu-word"/></svg>
+  </div>
+  <span>Vitor e Rebeca · Luís Eduardo Magalhães/BA</span>
+ </footer>
+</div>
+<script>
+const DATA = {"items": {"fx30": {"cat": "Câmeras e lentes", "name": "Sony FX30 (corpo)", "desc": "Câmera de cinema 4K", "price": 10579, "store": "Amazon", "link": "https://www.amazon.com.br/sony-fx30/s?k=sony+fx30", "note": "Conferir nota fiscal e garantia Sony Brasil"}, "tamron_sony": {"cat": "Câmeras e lentes", "name": "Tamron 17-70mm f/2.8 (Sony E)", "desc": "Zoom f/2.8 constante", "price": 4758, "store": "AliExpress", "link": "https://www.aliexpress.us/item/3256803022407885.html", "note": null}, "viltrox": {"cat": "Câmeras e lentes", "name": "Viltrox AF 15mm f/1.7 Air (Sony E)", "desc": "Grande angular f/1.7", "price": 1290.67, "store": "AliExpress", "link": "https://pt.aliexpress.com/item/1005010312406914.html", "note": null}, "r50v": {"cat": "Câmeras e lentes", "name": "Canon EOS R50 V (só corpo)", "desc": "Câmera 4K sem lente", "price": 4769.1, "store": "Detona Shop", "link": "https://www.detonashop.com.br/camera-canon-eos-r50-v-mirrorless-corpo.html", "note": "Preço no Pix/Boleto; R$ 5.299 no cartão"}, "tamron_rf": {"cat": "Câmeras e lentes", "name": "Tamron 17-70mm f/2.8 (Canon RF)", "desc": "Zoom f/2.8, montagem RF", "price": 5396.81, "store": "AliExpress", "link": "https://pt.aliexpress.com/item/1005012682281112.html", "note": "Escolher a montagem RF no anúncio"}, "p4next": {"cat": "Áudio", "name": "Zoom PodTrak P4next", "desc": "Gravador de áudio multipista", "price": 1356, "store": "Foto Centro", "link": "https://www.fotocentro.com.br/gravadores/gravador-zoom-podtrak-p4next-audio-podcast-multitrack-portatil", "note": "Preço à vista"}, "microsd": {"cat": "Áudio", "name": "microSD SanDisk Ultra 128 GB", "desc": "Cartão do gravador", "price": 139.9, "store": "KaBuM", "link": "https://www.kabum.com.br/produto/1073282/cartao-sandisk-ultra-microsd-128gb-classe-10-100mb-s", "note": null}, "sm7b": {"cat": "Áudio", "name": "Shure SM7B", "desc": "Microfone dinâmico de estúdio", "price": 2455, "store": "Amazon", "link": "https://www.amazon.com.br/Microfone-Shure-Original-Garantia-M%C3%A9xico/dp/B0002E4Z8M", "note": "3 em uso + 1 reserva"}, "akg": {"cat": "Áudio", "name": "AKG K52", "desc": "Fone de ouvido fechado", "price": 227.99, "store": "Amazon", "link": "https://www.amazon.com.br/Fone-De-Ouvido-Akg-K52/dp/B019EACGSU", "note": "3 convidados, 1 reserva e 1 operador"}, "ath": {"cat": "Áudio", "name": "Audio-Technica ATH-M20x", "desc": "Fone de monitoramento", "price": 589, "store": "KaBuM", "link": "https://www.kabum.com.br/produto/190296/headset-profissional-monitor-de-estudio-audio-technica-ath-m20x-preto-p2-e-p10-dobravel-ath-m20x", "note": "3 convidados, 1 reserva e 1 operador"}, "braco": {"cat": "Áudio", "name": "Greika ZB6", "desc": "Braço articulado de mesa", "price": 99.99, "store": "KaBuM", "link": "https://www.kabum.com.br/produto/429882/suporte-articulado-de-mesa-greika-zb6-para-microfone-preto", "note": "Confirmar carga máxima"}, "x60": {"cat": "Luz", "name": "Sokani X60", "desc": "Luz LED portátil", "price": 852, "store": "AliExpress", "link": "https://www.aliexpress.us/item/3256805703986684.html", "note": null}, "x100": {"cat": "Luz", "name": "Sokani X100 Bi", "desc": "Luz LED bicolor", "price": 1000, "store": "Mercado Livre", "link": null, "note": null}, "softbox": {"cat": "Luz", "name": "Softbox octagonal Godox 120 cm", "desc": "Softbox com grid", "price": 399, "store": "Mercado Livre", "link": null, "note": null}, "tripe_luz": {"cat": "Luz", "name": "Tripé de iluminação Greika YH804", "desc": "Tripé para iluminação", "price": 171, "store": "Magalu", "link": null, "note": null}, "nest": {"cat": "Tripés e suportes", "name": "Tripé Nest NT777", "desc": "Tripé com cabeça hidráulica", "price": 690, "store": "Mercado Livre", "link": "https://www.mercadolivre.com.br/tripe-nt777-com-cabeca-hidraulica-nest-180cm/p/MLB27727782?pdp_filters=item_id%3AMLB4529978145", "note": "1,80 m, frete grátis no anúncio"}, "neewer": {"cat": "Tripés e suportes", "name": "Tripé Neewer TP74", "desc": "Tripé com cabeça fluida", "price": 1264.99, "store": "Mercado Livre", "link": "https://www.mercadolivre.com.br/tripe-de-video-neewer-com-cabeca-fluida-placa-qr-preto/up/MLBU3258026723?pdp_filters=item_id:MLB5460257018", "note": "Aguenta 8 kg, frete grátis no anúncio"}, "powerbank": {"cat": "Energia e arquivos", "name": "Power bank Hrebos 20.000 mAh", "desc": "Energia para as câmeras", "price": 194.65, "store": "KaBuM", "link": "https://www.kabum.com.br/produto/885171/power-bank-boost-charge-plus-20-000mah-22-5w-hrebos", "note": "Saída USB-C PD"}, "zgcine": {"cat": "Energia e arquivos", "name": "Bateria ZGCine PD-FZ100", "desc": "Bateria para câmera Sony", "price": 309, "store": "AliExpress", "link": "https://www.aliexpress.us/item/3256808881963984.html", "note": "Compra internacional, impostos inclusos"}, "sd": {"cat": "Energia e arquivos", "name": "SanDisk Extreme PRO 128 GB", "desc": "Cartão de memória SDXC", "price": 220, "store": "Amazon", "link": "https://www.amazon.com.br/SanDisk-Cart%C3%A3o-mem%C3%B3ria-Extreme-UHS-I/dp/B0BJRVB9Y4", "note": "Preço de outra loja; conferir na Amazon"}, "leitor": {"cat": "Energia e arquivos", "name": "TP-Link UA440C", "desc": "Leitor de cartão SD", "price": 119, "store": "KaBuM", "link": "https://www.kabum.com.br/produto/928089/leitor-de-cartao-usb-3-0-tipo-c-para-sd-e-microsd-4-0-ua440c-tpn0506", "note": null}, "ssd": {"cat": "Energia e arquivos", "name": "SSD SanDisk Extreme Portable 1 TB", "desc": "SSD para backup", "price": 1471.98, "store": "Amazon", "link": "https://www.amazon.com.br/Extreme-Portable-SanDisk-Armazenamento-externo/dp/B078STRHBX", "note": "Entrega de 29/01 a 25/02"}, "cadeira": {"cat": "Estúdio", "name": "Cadeira ergonômica", "desc": "Cadeira ergonômica giratória", "price": 317.84, "store": "Amazon", "link": "https://www.amazon.com.br/dp/B0HHL46MRM", "note": null}, "xlr": {"cat": "Standbyte orça à parte", "name": "Cabo XLR macho/fêmea 5 m", "desc": "Cabo de microfone", "price": 38, "store": "Mercado Livre", "link": null, "note": "Valor estimado"}, "usbc_p4": {"cat": "Standbyte orça à parte", "name": "Cabo USB-C + fonte do P4next", "desc": "Cabo e fonte USB-C", "price": 60, "store": null, "link": null, "note": "Valor estimado"}, "regua": {"cat": "Standbyte orça à parte", "name": "Régua / filtro de linha", "desc": "Régua de tomadas", "price": 80, "store": null, "link": null, "note": "Valor estimado"}, "ext": {"cat": "Standbyte orça à parte", "name": "Extensão elétrica longa", "desc": "Extensão elétrica 10m", "price": 70, "store": null, "link": null, "note": "Valor estimado"}, "ext_fone": {"cat": "Standbyte orça à parte", "name": "Extensão de fone P2 3 m", "desc": "Extensão de fone P2", "price": 25, "store": null, "link": null, "note": "Valor estimado"}, "espuma": {"cat": "Standbyte orça à parte", "name": "Espuma acústica", "desc": "Tratamento acústico da sala", "price": null, "store": null, "link": null, "note": "Depende da sala: a Standbyte define e orça"}, "carpete": {"cat": "Standbyte orça à parte", "name": "Carpete em placa, instalado", "desc": "Carpete instalado", "price": 216, "store": null, "link": null, "note": "Por m²: referência SINAPI. Falta medir a área"}}, "tabs": [{"id": "custo-beneficio", "name": "Custo-benefício", "tagline": "Canon R50 V no lugar da Sony FX30. As câmeras funcionam direto no power bank (USB-C), sem bateria extra.", "items": [["r50v", 5], ["tamron_rf", 5], ["nest", 5], ["akg", 5], ["p4next", 1], ["microsd", 1], ["sm7b", 4], ["braco", 4], ["x60", 2], ["x100", 1], ["softbox", 1], ["tripe_luz", 3], ["powerbank", 7], ["sd", 10], ["leitor", 1], ["ssd", 2], ["cadeira", 4]], "total": 78648.23}, {"id": "intermediario", "name": "Intermediário", "tagline": "Sony FX30 com 4 zooms Tamron e uma grande angular. Tripé Nest e fone AKG K52.", "items": [["fx30", 5], ["tamron_sony", 4], ["viltrox", 1], ["nest", 5], ["akg", 5], ["zgcine", 5], ["p4next", 1], ["microsd", 1], ["sm7b", 4], ["braco", 4], ["x60", 2], ["x100", 1], ["softbox", 1], ["tripe_luz", 3], ["powerbank", 7], ["sd", 10], ["leitor", 1], ["ssd", 2], ["cadeira", 4]], "total": 102581.35}, {"id": "premium", "name": "Premium", "tagline": "Mesma câmera do Intermediário, com tripé de cabeça fluida de 8 kg e fone ATH-M20x.", "items": [["fx30", 5], ["tamron_sony", 4], ["viltrox", 1], ["neewer", 5], ["ath", 5], ["zgcine", 5], ["p4next", 1], ["microsd", 1], ["sm7b", 4], ["braco", 4], ["x60", 2], ["x100", 1], ["softbox", 1], ["tripe_luz", 3], ["powerbank", 7], ["sd", 10], ["leitor", 1], ["ssd", 2], ["cadeira", 4]], "total": 107261.35}, {"id": "sobras", "name": "O que sobra", "tagline": "Itens fora dos três orçamentos. Dependem da sala, então a Standbyte orça por conta própria.", "items": [["xlr", 4], ["usbc_p4", 1], ["regua", 3], ["ext", 2], ["ext_fone", 4], ["carpete", 1], ["espuma", 1]], "total": null}]};
+const money = n => 'R$ ' + n.toLocaleString('pt-BR', {minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tabsEl = document.getElementById('tabs'), panel = document.getElementById('panel'), pill = document.getElementById('pill');
+
+tabsEl.insertAdjacentHTML('beforeend', DATA.tabs.map(t =>
+  `<button role="tab" id="tab-${t.id}" data-id="${t.id}" aria-selected="false"><span class="n">${esc(t.name)}</span><span class="t">${t.total ? money(Math.round(t.total)) : 'Extras'}</span></button>`
+).join(''));
+
+function movePill() {
+  const b = tabsEl.querySelector('[aria-selected=true]'); if (!b) return;
+  pill.style.width = b.offsetWidth + 'px';
+  pill.style.transform = `translateX(${b.offsetLeft - 4}px)`;
+}
+
+function card(id, qty, n) {
+  const it = DATA.items[id], perM2 = id === 'carpete';
+  const q = it.price == null ? 'Quantidade conforme a sala' : qty > 1 ? `${qty} × ${money(it.price)} = <strong>${money(it.price * qty)}</strong>` : (perM2 ? 'Área ainda a medir' : '1 unidade');
+  const link = it.link
+    ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">Abrir link<span aria-hidden="true">↗</span></a>`
+    : `<span class="none">Link a confirmar</span>`;
+  return `<article class="card" style="--i:${n}">
+    <span class="st">${esc(it.store || 'A cotar')}</span>
+    <h4>${esc(it.name)}</h4>
+    <div class="d">${esc(it.desc)}</div>
+    <div class="p">${it.price == null ? 'A orçar' : money(it.price)}${perM2 ? '<span style="font-size:1rem;font-weight:500;color:var(--ink2)"> /m²</span>' : ''}</div>
+    <div class="q">${q}</div>
+    ${it.note ? `<div class="nt">${esc(it.note)}</div>` : ''}
+    <div class="lk">${link}</div>
+  </article>`;
+}
+
+let current = null;
+function render(id) {
+  const t = DATA.tabs.find(x => x.id === id) || DATA.tabs[0];
+  tabsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.id === t.id));
+  panel.setAttribute('aria-labelledby', 'tab-' + t.id);
+  movePill();
+  const groups = [];
+  t.items.forEach(([iid, qty]) => {
+    const cat = DATA.items[iid].cat;
+    let g = groups.find(x => x.cat === cat);
+    if (!g) groups.push(g = {cat, rows: []});
+    g.rows.push([iid, qty]);
+  });
+  let n = 0;
+  let html = `<div class="sum"><p>${esc(t.tagline)}</p>` +
+    (t.total ? `<div class="big"><span class="v">${money(Math.round(t.total))}</span><span class="l">Total, sem carpete e cabeamento</span></div>` : '') + `</div>`;
+  groups.forEach(g => {
+    let sub = '';
+    if (t.id === 'sobras') {
+      sub = 'Cabeamento estimado: ' + money(g.rows.filter(r => !['carpete','espuma'].includes(r[0])).reduce((a, [i, q]) => a + DATA.items[i].price * q, 0));
+    } else if (t.total) sub = money(g.rows.reduce((a, [i, q]) => a + DATA.items[i].price * q, 0));
+    html += `<div class="cat"><h3>${esc(g.cat)}</h3><span>${sub}</span></div><div class="grid">${g.rows.map(([i, q]) => card(i, q, n++)).join('')}</div>`;
+  });
+  panel.innerHTML = html;
+  if (current !== null && current !== t.id) { panel.classList.remove('in'); void panel.offsetWidth; panel.classList.add('in'); }
+  current = t.id;
+}
+
+const fromHash = () => (location.hash || '').replace('#', '') || DATA.tabs[0].id;
+tabsEl.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (location.hash !== '#' + b.dataset.id) location.hash = b.dataset.id; else render(b.dataset.id);
+});
+tabsEl.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const bs = [...tabsEl.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+  const nx = bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length]; nx.focus(); nx.click();
+});
+addEventListener('hashchange', () => render(fromHash()));
+addEventListener('resize', movePill);
+render(fromHash());
+requestAnimationFrame(movePill);
+</script>
+</body>
+</html>
