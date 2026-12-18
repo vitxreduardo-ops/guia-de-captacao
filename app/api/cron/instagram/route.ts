@@ -5,6 +5,7 @@ import {
   refreshExpiringTokens,
   startPublish,
 } from "@/lib/instagram";
+import { saveDailySnapshots } from "@/lib/instagramMetricas";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -110,5 +111,10 @@ export async function GET(request: Request) {
   }
 
   const tokensComFalha = await refreshExpiringTokens();
-  return NextResponse.json({ ...result, tokensComFalha });
+  // Métricas nunca derrubam o publicador: erro aqui só entra na resposta.
+  const snapshots = await saveDailySnapshots().catch((err) => {
+    console.error("Falha nas fotos de métricas do Instagram", err);
+    return { feitos: 0, falhas: -1 };
+  });
+  return NextResponse.json({ ...result, tokensComFalha, snapshots });
 }

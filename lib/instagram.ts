@@ -4,8 +4,9 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isVideoUrl } from "@/lib/instagramMidia";
 
 // Instagram Login (graph.instagram.com): não exige Página do Facebook.
-const GRAPH = "https://graph.instagram.com/v26.0";
-const SCOPES = "instagram_business_basic,instagram_business_content_publish";
+export const GRAPH = "https://graph.instagram.com/v26.0";
+const SCOPES =
+  "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights";
 const DAY_MS = 86_400_000;
 
 function appConfig() {
@@ -75,7 +76,7 @@ export function buildInstagramInviteAuthUrl(token: string): string {
   return authUrl(INSTAGRAM_STATE_CONVITE + token);
 }
 
-async function igJson<T>(res: Response): Promise<T> {
+export async function igJson<T>(res: Response): Promise<T> {
   const body = (await res.json().catch(() => ({}))) as T & {
     error?: { message?: string };
     error_message?: string;

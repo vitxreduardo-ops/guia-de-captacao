@@ -2,7 +2,7 @@
 // delas nunca seria alcançado (rota estática ganha da dinâmica).
 const RESERVADOS = new Set([
   "admin", "api", "apple-icon", "briefing", "cliente", "conectar-instagram",
-  "contrato", "convite", "galeria", "guia", "icon", "login", "manifest", "mapa",
+  "contrato", "convite", "galeria", "guia", "icon", "login", "manifest", "mapa", "metricas",
   "opengraph-image", "orcamento", "planejamento", "robots", "signup", "site",
   "sitemap", "splash", "teste-lettering", "sistema", "www",
 ]);
