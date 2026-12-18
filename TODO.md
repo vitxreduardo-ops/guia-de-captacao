@@ -315,3 +315,9 @@ com marca e ficaram no texto: confirmar.
 - Produção de stories: módulo opcional sem preço, a confirmar (linha mantida sem menção a módulo).
 - Avulsos fora do texto por decisão em aberto: cobertura de evento, diagnóstico e desconto de 10% para cliente recorrente.
 - Pacotes 01 e 02 se chamam "PRO" no banco: renomear um deles.
+
+## Métricas do Instagram (aba Entregas → Métricas)
+- [x] Migration `0132_instagram_metricas.sql` já rodou em produção (17/12/2026).
+- [ ] Cada cliente já conectado precisa reautorizar (nova permissão `instagram_business_manage_insights`); botão "Copiar link de reconexão" na aba.
+- [ ] Meta pode exigir App Review dessa permissão; até lá só contas de testadores funcionam.
+- [ ] Conferir com uma conta real os nomes das métricas da API (`reach, views, total_interactions, profile_views`); nada foi testado contra a Meta.
