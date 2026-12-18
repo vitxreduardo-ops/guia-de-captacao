@@ -130,6 +130,9 @@ export async function connectInstagramAccount(clientId: string, code: string) {
       username: me.username,
       access_token: long.access_token,
       expires_at: new Date(Date.now() + long.expires_in * 1000).toISOString(),
+      // O login acabou de pedir a permissão de métricas: o cron já grava a
+      // foto do dia. Se o cliente a recusou, a primeira leitura desmarca.
+      insights_ok: true,
     });
   if (error) throw new Error(`Falha ao salvar conta: ${error.message}`);
 }
