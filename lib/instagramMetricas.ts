@@ -236,6 +236,10 @@ export async function saveDailySnapshots(now = new Date()): Promise<{ feitos: nu
       feitos += 1;
     } catch (err) {
       falhas += 1;
+      // Sem a permissão não adianta tentar a cada ciclo: desmarca até reconectar.
+      if (SEM_PERMISSAO.test(err instanceof Error ? err.message : String(err))) {
+        await supabase.from("instagram_accounts").update({ insights_ok: false }).eq("client_id", a.client_id);
+      }
       console.error("Falha ao gravar foto de métricas do Instagram", a.client_id, err);
     }
   }
