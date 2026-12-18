@@ -13,10 +13,12 @@ export interface Totals {
   views: number;
   interactions: number;
   profileViews: number;
+  linkTaps: number;
 }
-export interface Snapshot extends Totals {
-  followers: number;
-  mediaCount: number;
+/** Uma linha por dia: seguidores é null nos dias recuperados do passado. */
+export interface DayRow extends Totals {
+  day: string;
+  followers: number | null;
 }
 export interface TopPost {
   id: string;
@@ -32,9 +34,17 @@ export interface MetricsData {
   username: string;
   totals: Totals | null;
   prevTotals: Totals | null;
-  series: { day: string; followers: number }[];
+  series: DayRow[];
+  prevSeries: DayRow[];
   topPosts: TopPost[];
   error?: string;
+}
+
+export interface Range {
+  since: number;
+  until: number;
+  prevSince: number;
+  prevUntil: number;
 }
 
 /** Variação percentual; null quando não há base de comparação. */
@@ -66,10 +76,97 @@ function todayStartBrt(now: Date): number {
 }
 
 /** Período terminando hoje 00:00 (BRT) e o período anterior, de mesmo tamanho. */
-export function periodRange(days: Days, now = new Date()) {
+export function periodRange(days: Days, now = new Date()): Range {
   const until = todayStartBrt(now);
   const since = until - days * DAY_S;
   return { since, until, prevSince: since - days * DAY_S, prevUntil: since };
+}
+
+/** Meia-noite (BRT) do dia 1 do mês `AAAA-MM`, em segundos unix. */
+function monthStart(ym: string): number {
+  const [y, m] = ym.split("-").map(Number);
+  return Date.UTC(y, m - 1, 1) / 1000 + BRT_S;
+}
+
+const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Compara dois meses. Se um deles é o mês em andamento, os dois são cortados no
+ * mesmo número de dias (os primeiros N), senão a comparação nasce torta.
+ * `a` é o mês principal (período) e `b` o de comparação (anterior).
+ */
+export function monthRange(a: string, b: string, now = new Date()): Range & { cutDays: number | null } {
+  const today = todayStartBrt(now);
+  const atual = brtDay(now).slice(0, 7);
+  const cut = a === atual || b === atual ? Math.max(1, Math.floor((today - monthStart(atual)) / DAY_S)) : null;
+  const fim = (ym: string) => {
+    const [y, m] = ym.split("-").map(Number);
+    const proximo = monthStart(m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`);
+    return cut ? Math.min(proximo, monthStart(ym) + cut * DAY_S) : proximo;
+  };
+  return { since: monthStart(a), until: fim(a), prevSince: monthStart(b), prevUntil: fim(b), cutDays: cut };
+}
+
+export type Periodo =
+  | { kind: "dias"; days: Days; range: Range }
+  | { kind: "meses"; a: string; b: string; range: Range; cutDays: number | null };
+
+/** Lê `?dias=` ou `?mes=&contra=` da URL; valor inválido cai no padrão (30 dias). */
+export function parsePeriodo(q: { dias?: string; mes?: string; contra?: string }, now = new Date()): Periodo {
+  if (q.mes && MES_RE.test(q.mes)) {
+    const [y, m] = q.mes.split("-").map(Number);
+    const anterior = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+    const b = q.contra && MES_RE.test(q.contra) && q.contra !== q.mes ? q.contra : anterior;
+    const r = monthRange(q.mes, b, now);
+    return { kind: "meses", a: q.mes, b, range: r, cutDays: r.cutDays };
+  }
+  const days: Days = q.dias === "7" ? 7 : q.dias === "90" ? 90 : 30;
+  return { kind: "dias", days, range: periodRange(days, now) };
+}
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/** "2026-12" → "dezembro de 2026". */
+export function monthLabel(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  return `${MESES[m - 1]} de ${y}`;
+}
+
+/** Os últimos `n` meses (do atual para trás) para os seletores. */
+export function monthOptions(now = new Date(), n = 12): { value: string; label: string }[] {
+  let [y, m] = brtDay(now).slice(0, 7).split("-").map(Number);
+  const out: { value: string; label: string }[] = [];
+  for (let i = 0; i < n; i++) {
+    const value = `${y}-${String(m).padStart(2, "0")}`;
+    out.push({ value, label: monthLabel(value) });
+    m -= 1;
+    if (m === 0) { m = 12; y -= 1; }
+  }
+  return out;
+}
+
+/** Uma posição por dia de [since, until): null onde não há linha gravada. */
+export function dailySeries(
+  rows: DayRow[],
+  since: number,
+  until: number,
+  pick: (r: DayRow) => number | null
+): { day: string; value: number | null }[] {
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const out: { day: string; value: number | null }[] = [];
+  for (let s = since; s < until; s += DAY_S) {
+    const day = brtDay(new Date(s * 1000));
+    const r = byDay.get(day);
+    out.push({ day, value: r ? pick(r) : null });
+  }
+  return out;
+}
+
+/** Fatias de no máximo `maxDays` dias: a API limita o intervalo de cada consulta. */
+export function chunkRange(since: number, until: number, maxDays = 30): [number, number][] {
+  const out: [number, number][] = [];
+  for (let s = since; s < until; s += maxDays * DAY_S) out.push([s, Math.min(s + maxDays * DAY_S, until)]);
+  return out;
 }
 
 /** Dia (AAAA-MM-DD) em Brasília. */
@@ -79,11 +176,11 @@ export function brtDay(now = new Date()): string {
 
 type Account = { ig_user_id: string; access_token: string };
 
-async function fetchTotals(account: Account, since: number, until: number): Promise<Totals> {
+async function fetchChunk(account: Account, since: number, until: number): Promise<Totals> {
   const body = await igJson<{ data: { name: string; total_value?: { value: number } }[] }>(
     await fetch(
       `${GRAPH}/${account.ig_user_id}/insights?${new URLSearchParams({
-        metric: "reach,views,total_interactions,profile_views",
+        metric: "reach,views,total_interactions,profile_views,profile_links_taps",
         metric_type: "total_value",
         period: "day",
         since: String(since),
@@ -98,27 +195,39 @@ async function fetchTotals(account: Account, since: number, until: number): Prom
     views: v("views"),
     interactions: v("total_interactions"),
     profileViews: v("profile_views"),
+    linkTaps: v("profile_links_taps"),
   };
 }
 
-/** Foto de agora: seguidores e posts atuais + os totais de ontem (dia fechado). */
-export async function fetchSnapshot(account: Account, now = new Date()): Promise<Snapshot> {
-  const { until } = periodRange(7, now);
-  const [me, totals] = await Promise.all([
-    igJson<{ followers_count?: number; media_count?: number }>(
-      await fetch(
-        `${GRAPH}/me?${new URLSearchParams({
-          fields: "followers_count,media_count",
-          access_token: account.access_token,
-        })}`
-      )
-    ),
-    fetchTotals(account, until - DAY_S, until),
-  ]);
-  return { followers: me.followers_count ?? 0, mediaCount: me.media_count ?? 0, ...totals };
+/** Soma das fatias de 30 dias. ponytail: alcance é "contas únicas"; em períodos >30 dias a soma repete quem aparece em duas fatias. */
+async function fetchTotals(account: Account, since: number, until: number): Promise<Totals> {
+  const parts = await Promise.all(chunkRange(since, until).map(([s, u]) => fetchChunk(account, s, u)));
+  const zero: Totals = { reach: 0, views: 0, interactions: 0, profileViews: 0, linkTaps: 0 };
+  return parts.reduce(
+    (t, p) => ({
+      reach: t.reach + p.reach,
+      views: t.views + p.views,
+      interactions: t.interactions + p.interactions,
+      profileViews: t.profileViews + p.profileViews,
+      linkTaps: t.linkTaps + p.linkTaps,
+    }),
+    zero
+  );
 }
 
-export async function fetchTopPosts(account: Account, since: number, until: number, limit = 5): Promise<TopPost[]> {
+async function fetchFollowers(account: Account): Promise<{ followers: number; mediaCount: number }> {
+  const me = await igJson<{ followers_count?: number; media_count?: number }>(
+    await fetch(
+      `${GRAPH}/me?${new URLSearchParams({
+        fields: "followers_count,media_count",
+        access_token: account.access_token,
+      })}`
+    )
+  );
+  return { followers: me.followers_count ?? 0, mediaCount: me.media_count ?? 0 };
+}
+
+export async function fetchTopPosts(account: Account, since: number, until: number, limit = 4): Promise<TopPost[]> {
   const body = await igJson<{
     data: {
       id: string;
@@ -160,9 +269,34 @@ export async function fetchTopPosts(account: Account, since: number, until: numb
 
 const SEM_PERMISSAO = /permission|insufficient|\(#10\)|\(#200\)|oauth/i;
 
-export async function loadMetrics(clientId: string, days: Days): Promise<MetricsData> {
+const COLS = "day, followers, reach, views, interactions, profile_views, link_taps";
+
+function toRow(r: Record<string, unknown>): DayRow {
+  return {
+    day: r.day as string,
+    followers: (r.followers as number | null) ?? null,
+    reach: (r.reach as number) ?? 0,
+    views: (r.views as number) ?? 0,
+    interactions: (r.interactions as number) ?? 0,
+    profileViews: (r.profile_views as number) ?? 0,
+    linkTaps: (r.link_taps as number) ?? 0,
+  };
+}
+
+async function listRows(clientId: string, since: number, until: number): Promise<DayRow[]> {
+  const { data } = await getSupabaseServerClient()
+    .from("instagram_metric_snapshots")
+    .select(COLS)
+    .eq("client_id", clientId)
+    .gte("day", brtDay(new Date(since * 1000)))
+    .lt("day", brtDay(new Date(until * 1000)))
+    .order("day");
+  return (data ?? []).map(toRow);
+}
+
+export async function loadMetrics(clientId: string, range: Range): Promise<MetricsData> {
   const supabase = getSupabaseServerClient();
-  const vazio = { totals: null, prevTotals: null, series: [], topPosts: [] };
+  const vazio = { totals: null, prevTotals: null, series: [], prevSeries: [], topPosts: [] };
   const { data: account } = await supabase
     .from("instagram_accounts")
     .select("ig_user_id, access_token, username, insights_ok")
@@ -171,16 +305,13 @@ export async function loadMetrics(clientId: string, days: Days): Promise<Metrics
   if (!account) return { status: "sem-conta", username: "", ...vazio };
 
   const username = (account.username as string) ?? "";
-  const { since, until, prevSince, prevUntil } = periodRange(days);
+  const { since, until, prevSince, prevUntil } = range;
   const acc = account as unknown as Account;
 
-  const { data: rows } = await supabase
-    .from("instagram_metric_snapshots")
-    .select("day, followers")
-    .eq("client_id", clientId)
-    .gte("day", brtDay(new Date(since * 1000)))
-    .order("day");
-  const series = (rows ?? []).map((r) => ({ day: r.day as string, followers: r.followers as number }));
+  const [series, prevSeries] = await Promise.all([
+    listRows(clientId, since, until),
+    listRows(clientId, prevSince, prevUntil),
+  ]);
 
   try {
     const [totals, prevTotals, topPosts] = await Promise.all([
@@ -191,56 +322,75 @@ export async function loadMetrics(clientId: string, days: Days): Promise<Metrics
     if (!account.insights_ok) {
       await supabase.from("instagram_accounts").update({ insights_ok: true }).eq("client_id", clientId);
     }
-    return { status: "ok", username, totals, prevTotals, series, topPosts };
+    return { status: "ok", username, totals, prevTotals, series, prevSeries, topPosts };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (SEM_PERMISSAO.test(msg)) {
       if (account.insights_ok) {
         await supabase.from("instagram_accounts").update({ insights_ok: false }).eq("client_id", clientId);
       }
-      return { status: "sem-permissao", username, ...vazio, series, error: msg };
+      return { status: "sem-permissao", username, ...vazio, series, prevSeries, error: msg };
     }
-    return { status: "erro", username, ...vazio, series, error: msg };
+    return { status: "erro", username, ...vazio, series, prevSeries, error: msg };
   }
 }
 
+const BACKFILL_DIAS = 30; // a API só devolve os últimos ~30 dias por dia
+const POR_CICLO = 10; // dias por conta a cada execução do cron (60 s de limite)
+
 /**
- * Grava a foto de hoje das contas com permissão de insights que ainda não a
- * têm. O cron roda a cada ~10 min; a chave (client_id, day) garante uma por dia.
+ * Garante uma linha por dia fechado (ontem para trás, até 30 dias) das contas
+ * com permissão de insights. Ontem leva também os seguidores de agora; os dias
+ * recuperados do passado ficam sem seguidores. O cron roda a cada ~10 min, então
+ * o que faltar entra nos ciclos seguintes.
  */
 export async function saveDailySnapshots(now = new Date()): Promise<{ feitos: number; falhas: number }> {
   const supabase = getSupabaseServerClient();
-  const day = brtDay(now);
-  const [{ data: accounts }, { data: feitas }] = await Promise.all([
-    supabase.from("instagram_accounts").select("client_id, ig_user_id, access_token").eq("insights_ok", true),
-    supabase.from("instagram_metric_snapshots").select("client_id").eq("day", day),
-  ]);
-  const jaTem = new Set((feitas ?? []).map((r) => r.client_id as string));
+  const hoje = todayStartBrt(now);
+  const { data: accounts } = await supabase
+    .from("instagram_accounts")
+    .select("client_id, ig_user_id, access_token")
+    .eq("insights_ok", true);
   let feitos = 0;
   let falhas = 0;
   for (const a of accounts ?? []) {
-    if (jaTem.has(a.client_id as string)) continue;
     try {
-      const s = await fetchSnapshot(a as unknown as Account, now);
-      const { error } = await supabase.from("instagram_metric_snapshots").upsert({
-        client_id: a.client_id,
-        day,
-        followers: s.followers,
-        media_count: s.mediaCount,
-        reach: s.reach,
-        views: s.views,
-        interactions: s.interactions,
-        profile_views: s.profileViews,
-      });
-      if (error) throw new Error(error.message);
-      feitos += 1;
+      const { data: feitas } = await supabase
+        .from("instagram_metric_snapshots")
+        .select("day")
+        .eq("client_id", a.client_id)
+        .gte("day", brtDay(new Date((hoje - BACKFILL_DIAS * DAY_S) * 1000)));
+      const jaTem = new Set((feitas ?? []).map((r) => r.day as string));
+      const faltam: number[] = [];
+      for (let i = 1; i <= BACKFILL_DIAS; i++) {
+        const inicio = hoje - i * DAY_S;
+        if (!jaTem.has(brtDay(new Date(inicio * 1000)))) faltam.push(inicio);
+      }
+      for (const inicio of faltam.slice(0, POR_CICLO)) {
+        const t = await fetchChunk(a as unknown as Account, inicio, inicio + DAY_S);
+        const ontem = inicio === hoje - DAY_S;
+        const f = ontem ? await fetchFollowers(a as unknown as Account) : null;
+        const { error } = await supabase.from("instagram_metric_snapshots").upsert({
+          client_id: a.client_id,
+          day: brtDay(new Date(inicio * 1000)),
+          followers: f?.followers ?? null,
+          media_count: f?.mediaCount ?? 0,
+          reach: t.reach,
+          views: t.views,
+          interactions: t.interactions,
+          profile_views: t.profileViews,
+          link_taps: t.linkTaps,
+        });
+        if (error) throw new Error(error.message);
+        feitos += 1;
+      }
     } catch (err) {
       falhas += 1;
       // Sem a permissão não adianta tentar a cada ciclo: desmarca até reconectar.
       if (SEM_PERMISSAO.test(err instanceof Error ? err.message : String(err))) {
         await supabase.from("instagram_accounts").update({ insights_ok: false }).eq("client_id", a.client_id);
       }
-      console.error("Falha ao gravar foto de métricas do Instagram", a.client_id, err);
+      console.error("Falha ao gravar métricas diárias do Instagram", a.client_id, err);
     }
   }
   return { feitos, falhas };
